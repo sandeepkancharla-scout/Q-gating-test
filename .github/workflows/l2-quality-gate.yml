@@ -1553,22 +1553,6 @@ jobs:
                           -Uri $historyUrl `
                           -Headers $headers `
                           -ErrorAction Stop
-                  # TEMP DEBUG - print raw Report History API response
-                  Write-Host ''
-                  Write-Host '========================================'
-                  Write-Host "RAW REPORT HISTORY RESPONSE - ATTEMPT $attempt"
-                  Write-Host '========================================'
-
-                  if ($null -eq $historyResponse) {
-                    Write-Host 'Response is NULL'
-                  }
-                  else {
-                    $historyResponse |
-                      ConvertTo-Json -Depth 50 |
-                      Write-Host
-                }
-
-                  Write-Host '========================================'
               }
               catch {
                   throw (
