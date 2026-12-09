@@ -11,7 +11,7 @@ permissions:
 env:
   ONECX_URL: https://testguide-ssp.onecx.vwgroup.com
   ONECX_PROJECT_ID: ${{ vars.ONECX_PROJECT_ID }}
-  TESTGUIDE_WORKSPACE: C:\HIL\Testing\eeint-Test-Automation
+  TESTGUIDE_WORKSPACE: 'C:\HIL\Testing\eeint-Test-Automation'
 
   JFROG_URL: https://artifactory.sctmtrs.xyz/artifactory
   JFROG_REPOSITORY: eeint-report-files
@@ -32,7 +32,6 @@ jobs:
     concurrency:
       group: l2-quality-gate-${{ github.event.client_payload.test_bench }}
       cancel-in-progress: false
-      queue: max
 
     steps:
 
@@ -42,6 +41,7 @@ jobs:
 
       - name: Parse Jira inputs
         shell: pwsh
+
         env:
           JIRA_KEY_RAW: ${{ github.event.client_payload.jira_key }}
           CATEGORY_RAW: ${{ github.event.client_payload.category }}
@@ -63,9 +63,7 @@ jobs:
                   return ''
               }
 
-              return (
-                  "$Value" -replace '[\r\n]+', ' '
-              ).Trim()
+              return ("$Value" -replace '[\r\n]+', ' ').Trim()
           }
 
           function Clean-Path {
@@ -75,20 +73,17 @@ jobs:
                   return ''
               }
 
-              $result = (
-                  "$Value" -replace '[\r\n]+', ''
-              ).Trim()
+              $result = ("$Value" -replace '[\r\n]+', '').Trim()
 
               while (
                   $result.Length -ge 2 -and
                   $result.StartsWith('"') -and
                   $result.EndsWith('"')
               ) {
-                  $result =
-                      $result.Substring(
-                          1,
-                          $result.Length - 2
-                      ).Trim()
+                  $result = $result.Substring(
+                      1,
+                      $result.Length - 2
+                  ).Trim()
               }
 
               return $result
@@ -96,50 +91,26 @@ jobs:
 
           function Set-WorkflowEnvironment {
               param(
-                  [Parameter(Mandatory = $true)]
                   [string]$Name,
-
                   [AllowEmptyString()]
                   [string]$Value
               )
 
               "$Name=$Value" |
-                  Out-File `
-                      -FilePath $env:GITHUB_ENV `
-                      -Append `
-                      -Encoding utf8
+                  Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           }
 
-          $jiraKey =
-              Clean-Value $env:JIRA_KEY_RAW
+          $jiraKey = Clean-Value $env:JIRA_KEY_RAW
+          $categoryInput = Clean-Value $env:CATEGORY_RAW
+          $cwRelease = (Clean-Value $env:CW_RELEASE_RAW).ToUpperInvariant()
+          $testBench = (Clean-Value $env:TEST_BENCH_RAW).ToLowerInvariant()
+          $targetEcu = Clean-Value $env:TARGET_ECU_RAW
 
-          $categoryInput =
-              Clean-Value $env:CATEGORY_RAW
+          $flashArchiveLocation = Clean-Path $env:FLASH_ARCHIVE_RAW
+          $ralFileLocation = Clean-Path $env:RAL_FILE_RAW
 
-          $cwRelease =
-              (
-                  Clean-Value $env:CW_RELEASE_RAW
-              ).ToUpperInvariant()
-
-          $testBench =
-              (
-                  Clean-Value $env:TEST_BENCH_RAW
-              ).ToLowerInvariant()
-
-          $targetEcu =
-              Clean-Value $env:TARGET_ECU_RAW
-
-          $flashArchiveLocation =
-              Clean-Path $env:FLASH_ARCHIVE_RAW
-
-          $ralFileLocation =
-              Clean-Path $env:RAL_FILE_RAW
-
-          $gitSubmodule =
-              Clean-Value $env:GIT_SUBMODULE_RAW
-
-          $testCases =
-              Clean-Value $env:TEST_CASES_RAW
+          $gitSubmodule = Clean-Value $env:GIT_SUBMODULE_RAW
+          $testCases = Clean-Value $env:TEST_CASES_RAW
 
           if (-not $jiraKey) {
               throw 'jira_key is missing.'
@@ -162,10 +133,7 @@ jobs:
           }
 
           if ($cwRelease -notmatch '^CW[0-9]{2}$') {
-              throw (
-                  "Invalid CW release [$cwRelease]. " +
-                  'Expected CW45 format.'
-              )
+              throw "Invalid CW release [$cwRelease]."
           }
 
           if (
@@ -183,35 +151,27 @@ jobs:
 
           switch ($categoryInput.ToLowerInvariant()) {
               'network_test' {
-                  $categoryInput =
-                      'Network_Test'
+                  $categoryInput = 'Network_Test'
               }
 
               'network_testing' {
-                  $categoryInput =
-                      'Network_Test'
+                  $categoryInput = 'Network_Test'
               }
 
               'diagnostic_test' {
-                  $categoryInput =
-                      'Diagnostic_Test'
+                  $categoryInput = 'Diagnostic_Test'
               }
 
               'diagnostic_testing' {
-                  $categoryInput =
-                      'Diagnostic_Test'
+                  $categoryInput = 'Diagnostic_Test'
               }
 
               'bootloader_compliance_test' {
-                  $categoryInput =
-                      'Bootloader_Compliance_Test'
+                  $categoryInput = 'Bootloader_Compliance_Test'
               }
 
               default {
-                  throw (
-                      "Unsupported Jira category " +
-                      "[$categoryInput]."
-                  )
+                  throw "Unsupported Jira category [$categoryInput]."
               }
           }
 
@@ -219,73 +179,31 @@ jobs:
               $categoryInput -eq 'Diagnostic_Test' -and
               -not $ralFileLocation
           ) {
-              throw (
-                  'Diagnostic_Test requires ' +
-                  'ral_file_location.'
-              )
+              throw 'Diagnostic_Test requires ral_file_location.'
           }
 
           if (
-              $categoryInput -eq
-                  'Bootloader_Compliance_Test' -and
+              $categoryInput -eq 'Bootloader_Compliance_Test' -and
               -not $flashArchiveLocation
           ) {
-              throw (
-                  'Bootloader_Compliance_Test requires ' +
-                  'flash_archive_location.'
-              )
+              throw 'Bootloader_Compliance_Test requires flash_archive_location.'
           }
 
-          Set-WorkflowEnvironment `
-              -Name 'JIRA_KEY' `
-              -Value $jiraKey
+          Set-WorkflowEnvironment 'JIRA_KEY' $jiraKey
+          Set-WorkflowEnvironment 'CATEGORY_INPUT' $categoryInput
+          Set-WorkflowEnvironment 'CW_RELEASE' $cwRelease
+          Set-WorkflowEnvironment 'TEST_BENCH' $testBench
+          Set-WorkflowEnvironment 'TARGET_ECU' $targetEcu
+          Set-WorkflowEnvironment 'FLASH_ARCHIVE_LOCATION' $flashArchiveLocation
+          Set-WorkflowEnvironment 'RAL_FILE_LOCATION' $ralFileLocation
+          Set-WorkflowEnvironment 'GIT_SUBMODULE' $gitSubmodule
+          Set-WorkflowEnvironment 'TEST_CASES' $testCases
 
-          Set-WorkflowEnvironment `
-              -Name 'CATEGORY_INPUT' `
-              -Value $categoryInput
-
-          Set-WorkflowEnvironment `
-              -Name 'CW_RELEASE' `
-              -Value $cwRelease
-
-          Set-WorkflowEnvironment `
-              -Name 'TEST_BENCH' `
-              -Value $testBench
-
-          Set-WorkflowEnvironment `
-              -Name 'TARGET_ECU' `
-              -Value $targetEcu
-
-          Set-WorkflowEnvironment `
-              -Name 'FLASH_ARCHIVE_LOCATION' `
-              -Value $flashArchiveLocation
-
-          Set-WorkflowEnvironment `
-              -Name 'RAL_FILE_LOCATION' `
-              -Value $ralFileLocation
-
-          Set-WorkflowEnvironment `
-              -Name 'GIT_SUBMODULE' `
-              -Value $gitSubmodule
-
-          Set-WorkflowEnvironment `
-              -Name 'TEST_CASES' `
-              -Value $testCases
-
-          Write-Host ''
-          Write-Host '========================================'
-          Write-Host 'PARSED JIRA INPUTS'
-          Write-Host '========================================'
-          Write-Host "Jira Key      : $jiraKey"
-          Write-Host "Category      : $categoryInput"
-          Write-Host "CW Release    : $cwRelease"
-          Write-Host "Test Bench    : $testBench"
-          Write-Host "Target ECU    : $targetEcu"
-          Write-Host "Flash Path    : $flashArchiveLocation"
-          Write-Host "RAL Path      : $ralFileLocation"
-          Write-Host "Git Submodule : $gitSubmodule"
-          Write-Host "Test Cases    : $testCases"
-          Write-Host '========================================'
+          Write-Host "Jira Key: $jiraKey"
+          Write-Host "Category: $categoryInput"
+          Write-Host "CW Release: $cwRelease"
+          Write-Host "Test Bench: $testBench"
+          Write-Host "Target ECU: $targetEcu"
 
       # ============================================================
       # 2. ROUTE CATEGORY AND PREPARE PLAYBOOK
@@ -298,268 +216,140 @@ jobs:
           $ErrorActionPreference = 'Stop'
 
           switch ($env:CATEGORY_INPUT) {
+
               'Network_Test' {
-                  $category =
-                      'network-testing'
+                  $category = 'network-testing'
+                  $testPlanName = 'NetworkTest'
+                  $playbookBaseName = 'L2-network-testing'
 
-                  $testPlanName =
-                      'NetworkTest'
-
-                  $playbookBaseName =
-                      'L2-network-testing'
-
-                  $projectRelativePath =
-                      'Packages\L2-Quality-Gate\ProjectGenerator\Network-Test\NetworkTest.prj'
+                  $projectRelativePath = 'Packages\L2-Quality-Gate\ProjectGenerator\Network-Test\NetworkTest.prj'
               }
 
               'Diagnostic_Test' {
-                  $category =
-                      'diagnostic-testing'
+                  $category = 'diagnostic-testing'
+                  $testPlanName = 'DiagnosticTest'
+                  $playbookBaseName = 'L2-Diagnostic-testing'
 
-                  $testPlanName =
-                      'DiagnosticTest'
-
-                  $playbookBaseName =
-                      'L2-Diagnostic-testing'
-
-                  $projectRelativePath =
-                      'Packages\L2-Quality-Gate\ProjectGenerator\Diagnostic-Test\DiagnosticTest.prj'
+                  $projectRelativePath = 'Packages\L2-Quality-Gate\ProjectGenerator\Diagnostic-Test\DiagnosticTest.prj'
               }
 
               'Bootloader_Compliance_Test' {
-                  $category =
-                      'bootloader-compliance'
+                  $category = 'bootloader-compliance'
+                  $testPlanName = 'BootloaderComplianceTest'
+                  $playbookBaseName = 'L2-Bootloader-testing'
 
-                  $testPlanName =
-                      'BootloaderComplianceTest'
-
-                  $playbookBaseName =
-                      'L2-Bootloader-testing'
-
-                  $projectRelativePath =
-                      'Packages\L2-Quality-Gate\ProjectGenerator\Bootloader-Compliance-Test\BootloaderComplianceTest.prj'
+                  $projectRelativePath = 'Packages\L2-Quality-Gate\ProjectGenerator\Bootloader-Compliance-Test\BootloaderComplianceTest.prj'
               }
 
               default {
-                  throw (
-                      "Unsupported category " +
-                      "[$env:CATEGORY_INPUT]."
-                  )
+                  throw "Unsupported category [$env:CATEGORY_INPUT]."
               }
           }
 
           switch ($env:TEST_BENCH) {
-              'syshil1' {
-                  $resource =
-                      'syshil1-labtest1'
 
-                  $configurationFolder =
-                      'SYSHIL2'
+              'syshil1' {
+                  $resource = 'syshil1-labtest1'
+                  $configurationFolder = 'SYSHIL2'
               }
 
               'syshil2' {
-                  $resource =
-                      'syshil2-labtest2'
-
-                  $configurationFolder =
-                      'SYSHIL2'
+                  $resource = 'syshil2-labtest2'
+                  $configurationFolder = 'SYSHIL2'
               }
+
               'info1' {
-                  $resource =
-                      'subsysinfo1-infotest1'
-
-                  $configurationFolder =
-                      'SUBSYS2'
+                  $resource = 'subsysinfo1-infotest1'
+                  $configurationFolder = 'SUBSYS2'
               }
+
               'info2' {
-                  $resource =
-                      'subsysinfo2-infotest2'
-
-                  $configurationFolder =
-                      'SUBSYS2'
+                  $resource = 'subsysinfo2-infotest2'
+                  $configurationFolder = 'SUBSYS2'
               }
+
               'subsys1' {
-                  $resource =
-                      'subsysinfo1-infotest1'
-
-                  $configurationFolder =
-                      'SUBSYS2'
+                  $resource = 'subsysinfo1-infotest1'
+                  $configurationFolder = 'SUBSYS2'
               }
+
               'subsys2' {
-                  $resource =
-                      'subsysinfo2-infotest2'
-
-                  $configurationFolder =
-                      'SUBSYS2'
+                  $resource = 'subsysinfo2-infotest2'
+                  $configurationFolder = 'SUBSYS2'
               }
-              
 
               default {
-                  throw (
-                      "Unsupported test bench " +
-                      "[$env:TEST_BENCH]."
-                  )
+                  throw "Unsupported test bench [$env:TEST_BENCH]."
               }
           }
 
-          $workspace =
-              $env:TESTGUIDE_WORKSPACE
+          $workspace = $env:TESTGUIDE_WORKSPACE
 
-          if (
-              -not (
-                  Test-Path `
-                      -LiteralPath $workspace `
-                      -PathType Container
-              )
-          ) {
-              throw (
-                  "TestGuide workspace does not exist: " +
-                  "[$workspace]"
-              )
+          if (-not (Test-Path -LiteralPath $workspace -PathType Container)) {
+              throw "TestGuide workspace does not exist: [$workspace]"
           }
 
-          $fullProjectPath =
-              Join-Path `
-                  -Path $workspace `
-                  -ChildPath $projectRelativePath
+          $fullProjectPath = Join-Path $workspace $projectRelativePath
 
-          if (
-              -not (
-                  Test-Path `
-                      -LiteralPath $fullProjectPath `
-                      -PathType Leaf
-              )
-          ) {
-              throw (
-                  "Project does not exist: " +
-                  "[$fullProjectPath]"
-              )
+          if (-not (Test-Path -LiteralPath $fullProjectPath -PathType Leaf)) {
+              throw "Project does not exist: [$fullProjectPath]"
           }
 
-          $tbcRelativePath = (
-              "Configurations\" +
-              "$configurationFolder\" +
-              "${configurationFolder}_TestBenchConfig.tbc"
-          )
+          $tbcRelativePath = "Configurations\$configurationFolder\${configurationFolder}_TestBenchConfig.tbc"
+          $tcfRelativePath = "Configurations\$configurationFolder\${configurationFolder}_TestConfig.tcf"
 
-          $tcfRelativePath = (
-              "Configurations\" +
-              "$configurationFolder\" +
-              "${configurationFolder}_TestConfig.tcf"
-          )
+          $fullTbcPath = Join-Path $workspace $tbcRelativePath
+          $fullTcfPath = Join-Path $workspace $tcfRelativePath
 
-          $fullTbcPath =
-              Join-Path `
-                  -Path $workspace `
-                  -ChildPath $tbcRelativePath
-
-          $fullTcfPath =
-              Join-Path `
-                  -Path $workspace `
-                  -ChildPath $tcfRelativePath
-
-          if (
-              -not (
-                  Test-Path `
-                      -LiteralPath $fullTbcPath `
-                      -PathType Leaf
-              )
-          ) {
+          if (-not (Test-Path -LiteralPath $fullTbcPath -PathType Leaf)) {
               throw "TBC does not exist: [$fullTbcPath]"
           }
 
-          if (
-              -not (
-                  Test-Path `
-                      -LiteralPath $fullTcfPath `
-                      -PathType Leaf
-              )
-          ) {
+          if (-not (Test-Path -LiteralPath $fullTcfPath -PathType Leaf)) {
               throw "TCF does not exist: [$fullTcfPath]"
           }
 
-          $artifactRoot =
-              Join-Path `
-                  -Path $env:RUNNER_TEMP `
-                  -ChildPath 'l2-artifacts'
+          $artifactRoot = Join-Path $env:RUNNER_TEMP 'l2-artifacts'
+          $atxDirectory = Join-Path $artifactRoot 'atx'
 
-          $atxDirectory =
-              Join-Path `
-                  -Path $artifactRoot `
-                  -ChildPath 'atx'
-
-          New-Item `
-              -ItemType Directory `
-              -Path $atxDirectory `
-              -Force |
+          New-Item -ItemType Directory -Path $atxDirectory -Force |
               Out-Null
 
-          $runTimestamp =
-              Get-Date `
-                  -Format 'yyyy-MM-dd_HHmmss'
+          $runTimestamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 
-          $playbookName = (
-              "$playbookBaseName-" +
-              "$env:JIRA_KEY-" +
-              "$runTimestamp"
-          )
+          # Unique playbook name for every GitHub execution.
+          # This does not automatically rename the ECU-TEST report.
+
+          $playbookName = "$playbookBaseName-$env:JIRA_KEY-$env:GITHUB_RUN_ID-$runTimestamp"
 
           $values = [ordered]@{
-              CATEGORY =
-                  $category
-
-              TEST_PLAN_NAME =
-                  $testPlanName
-
-              PLAYBOOK_BASE_NAME =
-                  $playbookBaseName
-
-              PLAYBOOK_NAME =
-                  $playbookName
-
-              PROJECT_RELATIVE_PATH =
-                  $projectRelativePath
-
-              RESOURCE_NAME =
-                  $resource
-
-              TBC_RELATIVE_PATH =
-                  $tbcRelativePath
-
-              TCF_RELATIVE_PATH =
-                  $tcfRelativePath
-
-              XIL_IDENTIFIER =
-                  "novi_hq/1stfloor/ee_lab_novi/$resource/ControlComputer"
-
-              ARTIFACT_ROOT =
-                  $artifactRoot
-
-              ATX_DIRECTORY =
-                  $atxDirectory
-
-              RUN_TIMESTAMP =
-                  $runTimestamp
+              CATEGORY = $category
+              TEST_PLAN_NAME = $testPlanName
+              PLAYBOOK_BASE_NAME = $playbookBaseName
+              PLAYBOOK_NAME = $playbookName
+              PROJECT_RELATIVE_PATH = $projectRelativePath
+              RESOURCE_NAME = $resource
+              TBC_RELATIVE_PATH = $tbcRelativePath
+              TCF_RELATIVE_PATH = $tcfRelativePath
+              XIL_IDENTIFIER = "novi_hq/1stfloor/ee_lab_novi/$resource/ControlComputer"
+              ARTIFACT_ROOT = $artifactRoot
+              ATX_DIRECTORY = $atxDirectory
+              RUN_TIMESTAMP = $runTimestamp
           }
 
           foreach ($item in $values.GetEnumerator()) {
               "$($item.Key)=$($item.Value)" |
-                  Out-File `
-                      -FilePath $env:GITHUB_ENV `
-                      -Append `
-                      -Encoding utf8
+                  Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           }
 
-          Write-Host ''
           Write-Host '========================================'
           Write-Host 'PLAYBOOK CONFIGURATION'
           Write-Host '========================================'
-          Write-Host "Category      : $category"
-          Write-Host "Test Plan     : $testPlanName"
-          Write-Host "Playbook Name : $playbookName"
-          Write-Host "Project       : $projectRelativePath"
-          Write-Host "Resource      : $resource"
-          Write-Host "Target ECU    : $env:TARGET_ECU"
+          Write-Host "Category: $category"
+          Write-Host "Expected Report Test Plan: $testPlanName"
+          Write-Host "Unique Playbook Name: $playbookName"
+          Write-Host "Project: $projectRelativePath"
+          Write-Host "Resource: $resource"
           Write-Host '========================================'
 
       # ============================================================
@@ -573,188 +363,102 @@ jobs:
           $ErrorActionPreference = 'Stop'
 
           function Convert-ToEcuTestPathExpression {
-              param(
-                  [Parameter(Mandatory = $true)]
-                  [string]$Path
-              )
+              param([string]$Path)
 
-              $cleanPath =
-                  $Path.Trim().Trim('"')
+              $cleanPath = $Path.Trim().Trim('"')
+              $escapedPath = $cleanPath.Replace('\', '\\')
 
-              $escapedPath =
-                  $cleanPath.Replace(
-                      '\',
-                      '\\'
-                  )
-
-              return (
-                  '"' +
-                  $escapedPath +
-                  '"'
-              )
+              return '"' + $escapedPath + '"'
           }
 
-          $targetEcuExpression =
-              "'" + $env:TARGET_ECU + "'"
+          $targetEcuExpression = "'" + $env:TARGET_ECU + "'"
 
           $constants = @(
               [ordered]@{
-                  label =
-                      'PROJECT_GENERATOR_TARGETECU'
-
-                  value =
-                      $targetEcuExpression
+                  label = 'PROJECT_GENERATOR_TARGETECU'
+                  value = $targetEcuExpression
               },
-
               [ordered]@{
-                  label =
-                      'PROJECT_GENERATOR_CT'
-
-                  value =
-                      'True'
+                  label = 'PROJECT_GENERATOR_CT'
+                  value = 'True'
               }
           )
 
           $parameters = @(
               [ordered]@{
-                  label =
-                      'PROJECT_GENERATOR_TARGETECU'
-
-                  defaultValue =
-                      $targetEcuExpression
-
-                  required =
-                      $false
+                  label = 'PROJECT_GENERATOR_TARGETECU'
+                  defaultValue = $targetEcuExpression
+                  required = $false
               },
-
               [ordered]@{
-                  label =
-                      'PROJECT_GENERATOR_CT'
-
-                  defaultValue =
-                      'True'
-
-                  required =
-                      $false
+                  label = 'PROJECT_GENERATOR_CT'
+                  defaultValue = 'True'
+                  required = $false
               }
           )
 
-          if (
-              $env:CATEGORY_INPUT -eq
-              'Diagnostic_Test'
-          ) {
-              $ralExpression =
-                  Convert-ToEcuTestPathExpression `
-                      -Path $env:RAL_FILE_LOCATION
+          if ($env:CATEGORY_INPUT -eq 'Diagnostic_Test') {
 
-              $constants +=
-                  [ordered]@{
-                      label =
-                          'PROJECT_GENERATOR_RAL_FILE_PATH'
+              $ralExpression = Convert-ToEcuTestPathExpression $env:RAL_FILE_LOCATION
 
-                      value =
-                          $ralExpression
-                  }
+              $constants += [ordered]@{
+                  label = 'PROJECT_GENERATOR_RAL_FILE_PATH'
+                  value = $ralExpression
+              }
 
-              $parameters +=
-                  [ordered]@{
-                      label =
-                          'PROJECT_GENERATOR_RAL_FILE_PATH'
-
-                      defaultValue =
-                          $ralExpression
-
-                      required =
-                          $false
-                  }
+              $parameters += [ordered]@{
+                  label = 'PROJECT_GENERATOR_RAL_FILE_PATH'
+                  defaultValue = $ralExpression
+                  required = $false
+              }
           }
 
-          if (
-              $env:CATEGORY_INPUT -eq
-              'Bootloader_Compliance_Test'
-          ) {
-              $flashExpression =
-                  Convert-ToEcuTestPathExpression `
-                      -Path $env:FLASH_ARCHIVE_LOCATION
+          if ($env:CATEGORY_INPUT -eq 'Bootloader_Compliance_Test') {
 
-              $constants +=
-                  [ordered]@{
-                      label =
-                          'PROJECT_GENERATOR_BL_COMPLIANCE_FILE_PATH'
+              $flashExpression = Convert-ToEcuTestPathExpression $env:FLASH_ARCHIVE_LOCATION
 
-                      value =
-                          $flashExpression
-                  }
+              $constants += [ordered]@{
+                  label = 'PROJECT_GENERATOR_BL_COMPLIANCE_FILE_PATH'
+                  value = $flashExpression
+              }
 
-              $parameters +=
-                  [ordered]@{
-                      label =
-                          'PROJECT_GENERATOR_BL_COMPLIANCE_FILE_PATH'
-
-                      defaultValue =
-                          $flashExpression
-
-                      required =
-                          $false
-                  }
+              $parameters += [ordered]@{
+                  label = 'PROJECT_GENERATOR_BL_COMPLIANCE_FILE_PATH'
+                  defaultValue = $flashExpression
+                  required = $false
+              }
           }
 
           $playbook = [ordered]@{
+
               metadata = [ordered]@{
-                  name =
-                      $env:PLAYBOOK_NAME
-
-                  taskNameTemplate =
-                      '${playbook_name} (${playbook_datetime}) ${distribution_count}'
-
-                  labels =
-                      @()
+                  name = $env:PLAYBOOK_NAME
+                  taskNameTemplate = '${playbook_name} (${playbook_datetime}) ${distribution_count}'
+                  labels = @()
               }
 
               workspace = [ordered]@{
                   source = [ordered]@{
-                      path =
-                          $env:TESTGUIDE_WORKSPACE
-
-                      sourceType =
-                          'location'
+                      path = $env:TESTGUIDE_WORKSPACE
+                      sourceType = 'location'
                   }
-
-                  dependencies =
-                      @()
+                  dependencies = @()
               }
 
               setup = [ordered]@{
                   steps = @(
                       [ordered]@{
-                          reuse =
-                              'always'
-
-                          keepConfiguration =
-                              $false
-
-                          waitMinutesForLicense =
-                              0
-
-                          stepName =
-                              "ecu.test $env:RESOURCE_NAME Start"
-
-                          type =
-                              'ecuTestStart'
+                          reuse = 'always'
+                          keepConfiguration = $false
+                          waitMinutesForLicense = 0
+                          stepName = "ecu.test $env:RESOURCE_NAME Start"
+                          type = 'ecuTestStart'
                       },
-
                       [ordered]@{
-                          tbcPath =
-                              $env:TBC_RELATIVE_PATH
-
-                          tcfPath =
-                              $env:TCF_RELATIVE_PATH
-
-                          stepName =
-                              'Test Configuration Selection'
-
-                          type =
-                              'configuration'
+                          tbcPath = $env:TBC_RELATIVE_PATH
+                          tcfPath = $env:TCF_RELATIVE_PATH
+                          stepName = 'Test Configuration Selection'
+                          type = 'configuration'
                       }
                   )
               }
@@ -762,17 +466,10 @@ jobs:
               execution = [ordered]@{
                   testcases = @(
                       [ordered]@{
-                          relativePath =
-                              $env:PROJECT_RELATIVE_PATH
-
-                          constants =
-                              $constants
-
-                          stepName =
-                              "ecu.test $env:RESOURCE_NAME Start"
-
-                          type =
-                              'project'
+                          relativePath = $env:PROJECT_RELATIVE_PATH
+                          constants = $constants
+                          stepName = "ecu.test $env:RESOURCE_NAME Start"
+                          type = 'project'
                       }
                   )
               }
@@ -780,48 +477,31 @@ jobs:
               teardown = [ordered]@{
                   steps = @(
                       [ordered]@{
-                          type =
-                              'ecuTestStop'
+                          type = 'ecuTestStop'
                       }
                   )
               }
 
               xilConfigRequirements = @(
                   [ordered]@{
-                      label =
-                          'Identifier'
-
-                      category =
-                          'XIL'
-
-                      value =
-                          $env:XIL_IDENTIFIER
-
-                      type =
-                          'configuration'
+                      label = 'Identifier'
+                      category = 'XIL'
+                      value = $env:XIL_IDENTIFIER
+                      type = 'configuration'
                   }
               )
 
-              parameters =
-                  $parameters
+              parameters = $parameters
           }
 
-          $playbookFile =
-              Join-Path `
-                  -Path $env:ARTIFACT_ROOT `
-                  -ChildPath 'playbook.json'
+          $playbookFile = Join-Path $env:ARTIFACT_ROOT 'playbook.json'
 
           $playbook |
               ConvertTo-Json -Depth 30 |
-              Set-Content `
-                  -LiteralPath $playbookFile `
-                  -Encoding utf8
+              Set-Content -LiteralPath $playbookFile -Encoding utf8
 
           "PLAYBOOK_FILE=$playbookFile" |
-              Out-File `
-                  -FilePath $env:GITHUB_ENV `
-                  -Append `
-                  -Encoding utf8
+              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
           Write-Host "Playbook file: $playbookFile"
 
@@ -831,6 +511,7 @@ jobs:
 
       - name: Create new TestGuide playbook
         shell: pwsh
+
         env:
           ONECX_AUTH_KEY: ${{ secrets.ONECX_AUTH_KEY }}
 
@@ -850,83 +531,49 @@ jobs:
           }
 
           $headers = @{
-              'TestGuide-AuthKey' =
-                  $env:ONECX_AUTH_KEY
-
-              Accept =
-                  'application/json'
+              'TestGuide-AuthKey' = $env:ONECX_AUTH_KEY
+              Accept = 'application/json'
           }
 
-          $createUrl = (
-              "$env:ONECX_URL/api/v2/execution/playbook" +
-              "?projectId=$env:ONECX_PROJECT_ID" +
-              "&folder=%2F"
-          )
+          $createUrl = "$env:ONECX_URL/api/v2/execution/playbook?projectId=$env:ONECX_PROJECT_ID&folder=%2F"
 
-          $requestBody =
-              Get-Content `
-                  -LiteralPath $env:PLAYBOOK_FILE `
-                  -Raw
+          $requestBody = Get-Content -LiteralPath $env:PLAYBOOK_FILE -Raw
 
-          $createResponse =
-              Invoke-RestMethod `
-                  -Method Post `
-                  -Uri $createUrl `
-                  -Headers $headers `
-                  -ContentType 'application/json' `
-                  -Body $requestBody `
-                  -ErrorAction Stop
+          $createResponse = Invoke-RestMethod `
+              -Method Post `
+              -Uri $createUrl `
+              -Headers $headers `
+              -ContentType 'application/json' `
+              -Body $requestBody `
+              -ErrorAction Stop
 
           $createResponse |
               ConvertTo-Json -Depth 30 |
-              Set-Content `
-                  -LiteralPath (
-                      Join-Path `
-                          -Path $env:ARTIFACT_ROOT `
-                          -ChildPath 'create-response.json'
-                  ) `
-                  -Encoding utf8
+              Set-Content -LiteralPath (
+                  Join-Path $env:ARTIFACT_ROOT 'create-response.json'
+              ) -Encoding utf8
 
-          $newPlaybookId =
-              $null
+          $newPlaybookId = $null
 
           if ($createResponse.playbookId) {
-              $newPlaybookId =
-                  $createResponse.playbookId
+              $newPlaybookId = $createResponse.playbookId
           }
           elseif ($createResponse.id) {
-              $newPlaybookId =
-                  $createResponse.id
+              $newPlaybookId = $createResponse.id
           }
-          elseif (
-              $createResponse.data -and
-              $createResponse.data.playbookId
-          ) {
-              $newPlaybookId =
-                  $createResponse.data.playbookId
+          elseif ($createResponse.data.playbookId) {
+              $newPlaybookId = $createResponse.data.playbookId
           }
-          elseif (
-              $createResponse.data -and
-              $createResponse.data.id
-          ) {
-              $newPlaybookId =
-                  $createResponse.data.id
+          elseif ($createResponse.data.id) {
+              $newPlaybookId = $createResponse.data.id
           }
 
           if (-not $newPlaybookId) {
-              Write-Host (
-                  $createResponse |
-                      ConvertTo-Json -Depth 30
-              )
-
               throw 'Create API returned no new playbook ID.'
           }
 
           "TESTGUIDE_PLAYBOOK_ID=$newPlaybookId" |
-              Out-File `
-                  -FilePath $env:GITHUB_ENV `
-                  -Append `
-                  -Encoding utf8
+              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
           Write-Host "Created Playbook ID: $newPlaybookId"
 
@@ -936,6 +583,7 @@ jobs:
 
       - name: Execute newly created TestGuide playbook
         shell: pwsh
+
         env:
           ONECX_AUTH_KEY: ${{ secrets.ONECX_AUTH_KEY }}
 
@@ -943,16 +591,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
 
           function Convert-ToEcuTestPathExpression {
-              param(
-                  [Parameter(Mandatory = $true)]
-                  [string]$Path
-              )
+              param([string]$Path)
 
-              return (
-                  '"' +
-                  $Path.Trim().Trim('"').Replace('\', '\\') +
-                  '"'
-              )
+              return '"' + $Path.Trim().Trim('"').Replace('\', '\\') + '"'
           }
 
           if (-not $env:TESTGUIDE_PLAYBOOK_ID) {
@@ -961,146 +602,81 @@ jobs:
 
           $executionParameters = @(
               [ordered]@{
-                  label =
-                      'PROJECT_GENERATOR_TARGETECU'
-
-                  value =
-                      "'$($env:TARGET_ECU)'"
+                  label = 'PROJECT_GENERATOR_TARGETECU'
+                  value = "'$($env:TARGET_ECU)'"
               },
-
               [ordered]@{
-                  label =
-                      'PROJECT_GENERATOR_CT'
-
-                  value =
-                      'True'
+                  label = 'PROJECT_GENERATOR_CT'
+                  value = 'True'
               }
           )
 
-          if (
-              $env:CATEGORY_INPUT -eq
-              'Diagnostic_Test'
-          ) {
-              $executionParameters +=
-                  [ordered]@{
-                      label =
-                          'PROJECT_GENERATOR_RAL_FILE_PATH'
-
-                      value = (
-                          Convert-ToEcuTestPathExpression `
-                              -Path $env:RAL_FILE_LOCATION
-                      )
-                  }
+          if ($env:CATEGORY_INPUT -eq 'Diagnostic_Test') {
+              $executionParameters += [ordered]@{
+                  label = 'PROJECT_GENERATOR_RAL_FILE_PATH'
+                  value = Convert-ToEcuTestPathExpression $env:RAL_FILE_LOCATION
+              }
           }
 
-          if (
-              $env:CATEGORY_INPUT -eq
-              'Bootloader_Compliance_Test'
-          ) {
-              $executionParameters +=
-                  [ordered]@{
-                      label =
-                          'PROJECT_GENERATOR_BL_COMPLIANCE_FILE_PATH'
-
-                      value = (
-                          Convert-ToEcuTestPathExpression `
-                              -Path $env:FLASH_ARCHIVE_LOCATION
-                      )
-                  }
+          if ($env:CATEGORY_INPUT -eq 'Bootloader_Compliance_Test') {
+              $executionParameters += [ordered]@{
+                  label = 'PROJECT_GENERATOR_BL_COMPLIANCE_FILE_PATH'
+                  value = Convert-ToEcuTestPathExpression $env:FLASH_ARCHIVE_LOCATION
+              }
           }
 
           $headers = @{
-              'TestGuide-AuthKey' =
-                  $env:ONECX_AUTH_KEY
-
-              Accept =
-                  'application/json'
+              'TestGuide-AuthKey' = $env:ONECX_AUTH_KEY
+              Accept = 'application/json'
           }
 
-          $executeUrl = (
-              "$env:ONECX_URL/api/v2/execution/playbook/" +
-              "$env:TESTGUIDE_PLAYBOOK_ID/execute" +
-              "?projectId=$env:ONECX_PROJECT_ID" +
-              "&checkLastExecution=true"
-          )
+          $executeUrl = "$env:ONECX_URL/api/v2/execution/playbook/$env:TESTGUIDE_PLAYBOOK_ID/execute?projectId=$env:ONECX_PROJECT_ID&checkLastExecution=true"
 
-          $requestBody =
-              @{
-                  parameters =
-                      $executionParameters
-              } |
-                  ConvertTo-Json -Depth 20
+          $requestBody = @{
+              parameters = $executionParameters
+          } | ConvertTo-Json -Depth 20
 
-          $executeResponse =
-              Invoke-RestMethod `
-                  -Method Post `
-                  -Uri $executeUrl `
-                  -Headers $headers `
-                  -ContentType 'application/json' `
-                  -Body $requestBody `
-                  -ErrorAction Stop
+          $executeResponse = Invoke-RestMethod `
+              -Method Post `
+              -Uri $executeUrl `
+              -Headers $headers `
+              -ContentType 'application/json' `
+              -Body $requestBody `
+              -ErrorAction Stop
 
           $executeResponse |
               ConvertTo-Json -Depth 30 |
-              Set-Content `
-                  -LiteralPath (
-                      Join-Path `
-                          -Path $env:ARTIFACT_ROOT `
-                          -ChildPath 'execute-response.json'
-                  ) `
-                  -Encoding utf8
+              Set-Content -LiteralPath (
+                  Join-Path $env:ARTIFACT_ROOT 'execute-response.json'
+              ) -Encoding utf8
 
-          Write-Host ''
-          Write-Host '========================================'
           Write-Host 'RAW EXECUTE RESPONSE'
-          Write-Host '========================================'
-          Write-Host (
-              $executeResponse |
-                  ConvertTo-Json -Depth 30
-          )
-          Write-Host '========================================'
+          Write-Host ($executeResponse | ConvertTo-Json -Depth 30)
 
-          $executionTaskId =
-              $null
+          $executionTaskId = $null
 
           if ($executeResponse.taskIds) {
-              $executionTaskId =
-                  @($executeResponse.taskIds)[0]
+              $executionTaskId = @($executeResponse.taskIds)[0]
           }
           elseif ($executeResponse.taskId) {
-              $executionTaskId =
-                  $executeResponse.taskId
+              $executionTaskId = $executeResponse.taskId
           }
           elseif ($executeResponse.id) {
-              $executionTaskId =
-                  $executeResponse.id
+              $executionTaskId = $executeResponse.id
           }
-          elseif (
-              $executeResponse.data -and
-              $executeResponse.data.taskIds
-          ) {
-              $executionTaskId =
-                  @($executeResponse.data.taskIds)[0]
+          elseif ($executeResponse.data.taskIds) {
+              $executionTaskId = @($executeResponse.data.taskIds)[0]
           }
-          elseif (
-              $executeResponse.data -and
-              $executeResponse.data.taskId
-          ) {
-              $executionTaskId =
-                  $executeResponse.data.taskId
+          elseif ($executeResponse.data.taskId) {
+              $executionTaskId = $executeResponse.data.taskId
           }
 
           if (-not $executionTaskId) {
-              throw (
-                  'Execute API returned no execution task ID.'
-              )
+              throw 'Execute API returned no execution task ID.'
           }
 
           "TESTGUIDE_TASK_ID=$executionTaskId" |
-              Out-File `
-                  -FilePath $env:GITHUB_ENV `
-                  -Append `
-                  -Encoding utf8
+              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
           Write-Host "Execution Task ID: $executionTaskId"
 
@@ -1110,6 +686,7 @@ jobs:
 
       - name: Wait for new playbook execution task
         shell: pwsh
+
         env:
           ONECX_AUTH_KEY: ${{ secrets.ONECX_AUTH_KEY }}
 
@@ -1121,18 +698,11 @@ jobs:
           }
 
           $headers = @{
-              'TestGuide-AuthKey' =
-                  $env:ONECX_AUTH_KEY
-
-              Accept =
-                  'application/json'
+              'TestGuide-AuthKey' = $env:ONECX_AUTH_KEY
+              Accept = 'application/json'
           }
 
-          $taskUrl = (
-              "$env:ONECX_URL/api/v2/execution/task/" +
-              "$env:TESTGUIDE_TASK_ID" +
-              "?projectId=$env:ONECX_PROJECT_ID"
-          )
+          $taskUrl = "$env:ONECX_URL/api/v2/execution/task/$env:TESTGUIDE_TASK_ID?projectId=$env:ONECX_PROJECT_ID"
 
           $completeStates = @(
               'FINISHED',
@@ -1154,221 +724,89 @@ jobs:
               'CANCELED'
           )
 
-          $deadline =
-              (Get-Date).AddMinutes(180)
-
-          $attempt =
-              0
-
-          $notFoundCount =
-              0
-
-          Write-Host ''
-          Write-Host '========================================'
-          Write-Host 'EXECUTION TASK POLLING'
-          Write-Host '========================================'
-          Write-Host "Project ID  : $env:ONECX_PROJECT_ID"
-          Write-Host "Playbook ID : $env:TESTGUIDE_PLAYBOOK_ID"
-          Write-Host "Task ID     : $env:TESTGUIDE_TASK_ID"
-          Write-Host "URL         : $taskUrl"
-          Write-Host '========================================'
+          $deadline = (Get-Date).AddMinutes(150)
+          $attempt = 0
+          $notFoundCount = 0
 
           while ((Get-Date) -lt $deadline) {
+
               $attempt++
 
               try {
-                  $task =
-                      Invoke-RestMethod `
-                          -Method Get `
-                          -Uri $taskUrl `
-                          -Headers $headers `
-                          -ErrorAction Stop
+                  $task = Invoke-RestMethod `
+                      -Method Get `
+                      -Uri $taskUrl `
+                      -Headers $headers `
+                      -ErrorAction Stop
               }
               catch {
-                  $statusCode =
-                      $null
+                  $statusCode = $null
 
-                  if (
-                      $_.Exception.Response -and
-                      $_.Exception.Response.StatusCode
-                  ) {
-                      $statusCode =
-                          [int]$_.Exception.Response.StatusCode
+                  if ($_.Exception.Response) {
+                      $statusCode = [int]$_.Exception.Response.StatusCode
                   }
 
-                  Write-Host (
-                      "Polling error. " +
-                      "Attempt=$attempt " +
-                      "HTTP=$statusCode " +
-                      "Error=$($_.Exception.Message)"
-                  )
-
-                  if ($statusCode -eq 404) {
+                  if ($statusCode -eq 404 -and $notFoundCount -lt 20) {
                       $notFoundCount++
-
-                      if ($notFoundCount -le 20) {
-                          Write-Host (
-                              "Task currently returns 404. " +
-                              "Retry=$notFoundCount/20"
-                          )
-
-                          Start-Sleep -Seconds 15
-                          continue
-                      }
-                  }
-
-                  $executeResponseFile =
-                      Join-Path `
-                          -Path $env:ARTIFACT_ROOT `
-                          -ChildPath 'execute-response.json'
-
-                  if (
-                      Test-Path `
-                          -LiteralPath $executeResponseFile
-                  ) {
-                      Write-Host ''
-                      Write-Host 'RAW EXECUTE RESPONSE:'
-
-                      Get-Content `
-                          -LiteralPath $executeResponseFile `
-                          -Raw |
-                          Write-Host
+                      Start-Sleep -Seconds 15
+                      continue
                   }
 
                   throw
               }
 
-              $state =
-                  "$($task.state)".
-                      Trim().
-                      ToUpperInvariant()
+              $state = "$($task.state)".Trim().ToUpperInvariant()
+              $verdict = "$($task.aggregatedVerdict)".Trim().ToUpperInvariant()
 
-              $verdict =
-                  "$($task.aggregatedVerdict)".
-                      Trim().
-                      ToUpperInvariant()
+              $startDate = "$($task.startDate)".Trim()
+              $endDate = "$($task.endDate)".Trim()
 
-              $stateInfo =
-                  "$($task.stateInfo)".Trim()
-
-              $startDate =
-                  "$($task.startDate)".Trim()
-
-              $endDate =
-                  "$($task.endDate)".Trim()
-
-              Write-Host (
-                  "Attempt=$attempt " +
-                  "State=$state " +
-                  "Verdict=$verdict"
-              )
+              Write-Host "Attempt=$attempt State=$state Verdict=$verdict"
 
               $task |
                   ConvertTo-Json -Depth 30 |
-                  Set-Content `
-                      -LiteralPath (
-                          Join-Path `
-                              -Path $env:ARTIFACT_ROOT `
-                              -ChildPath 'execution-task-latest.json'
-                      ) `
-                      -Encoding utf8
+                  Set-Content -LiteralPath (
+                      Join-Path $env:ARTIFACT_ROOT 'execution-task-latest.json'
+                  ) -Encoding utf8
 
               if (-not $state) {
-                  Write-Host (
-                      $task |
-                          ConvertTo-Json -Depth 30
-                  )
-
-                  throw (
-                      'Execution task API returned no state.'
-                  )
+                  throw 'Execution task API returned no state.'
               }
 
               if ($state -in $failureStates) {
-                  $safeStateInfo =
-                      (
-                          $stateInfo -replace
-                          '[\r\n]+',
-                          ' '
-                      ).Trim()
-
-                  "TESTGUIDE_STATE=$state" |
-                      Out-File `
-                          -FilePath $env:GITHUB_ENV `
-                          -Append `
-                          -Encoding utf8
-
-                  "TESTGUIDE_VERDICT=$verdict" |
-                      Out-File `
-                          -FilePath $env:GITHUB_ENV `
-                          -Append `
-                          -Encoding utf8
-
-                  "TESTGUIDE_MESSAGE=$safeStateInfo" |
-                      Out-File `
-                          -FilePath $env:GITHUB_ENV `
-                          -Append `
-                          -Encoding utf8
-
-                  throw (
-                      "Execution ended. " +
-                      "State=$state; " +
-                      "Message=$safeStateInfo"
-                  )
+                  throw "Execution failed. State=$state"
               }
 
-              if (
-                  ($state -in $completeStates) -or
-                  $endDate
-              ) {
+              if (($state -in $completeStates) -or $endDate) {
+
+                  # Do not invent execution timestamps.
+                  # Accurate timestamps are required for report matching.
+
                   if (-not $startDate) {
-                      $startDate =
-                          (Get-Date).
-                              AddMinutes(-30).
-                              ToUniversalTime().
-                              ToString('o')
+                      throw 'Execution task has no startDate.'
                   }
 
                   if (-not $endDate) {
-                      $endDate =
-                          (Get-Date).
-                              ToUniversalTime().
-                              ToString('o')
+                      throw 'Execution task has no endDate.'
                   }
 
                   "TASK_START_DATE=$startDate" |
-                      Out-File `
-                          -FilePath $env:GITHUB_ENV `
-                          -Append `
-                          -Encoding utf8
+                      Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
                   "TASK_END_DATE=$endDate" |
-                      Out-File `
-                          -FilePath $env:GITHUB_ENV `
-                          -Append `
-                          -Encoding utf8
+                      Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
                   "TESTGUIDE_STATE=$state" |
-                      Out-File `
-                          -FilePath $env:GITHUB_ENV `
-                          -Append `
-                          -Encoding utf8
+                      Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
                   "TESTGUIDE_VERDICT=$verdict" |
-                      Out-File `
-                          -FilePath $env:GITHUB_ENV `
-                          -Append `
-                          -Encoding utf8
+                      Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-                  Write-Host ''
-                  Write-Host '========================================'
                   Write-Host 'EXECUTION COMPLETE'
-                  Write-Host '========================================'
-                  Write-Host "State   : $state"
-                  Write-Host "Verdict : $verdict"
-                  Write-Host "Start   : $startDate"
-                  Write-Host "End     : $endDate"
-                  Write-Host '========================================'
+                  Write-Host "State: $state"
+                  Write-Host "Verdict: $verdict"
+                  Write-Host "Start: $startDate"
+                  Write-Host "End: $endDate"
 
                   exit 0
               }
@@ -1376,443 +814,288 @@ jobs:
               Start-Sleep -Seconds 15
           }
 
-          throw 'Execution polling exceeded 180 minutes.'
+          throw 'Execution polling exceeded 150 minutes.'
 
       # ============================================================
-      # 7. FIND REPORT
+      # 7. FIND CORRECT TESTGUIDE REPORT
       #
-      # IMPORTANT:
-      # Prints ALL reports returned by TestGuide before filtering.
-      # This will show why DiagnosticTest gets Matching=0.
-      # Bootloader and Network matching remain unchanged.
+      # Applies to:
+      # NetworkTest
+      # DiagnosticTest
+      # BootloaderComplianceTest
+      #
+      # Never silently select an ambiguous report.
       # ============================================================
+
       - name: Find TestGuide report
         shell: pwsh
+
         env:
           ONECX_AUTH_KEY: ${{ secrets.ONECX_AUTH_KEY }}
+
         run: |
           $ErrorActionPreference = 'Stop'
 
-          if (-not $env:TASK_START_DATE) {
-              throw 'TASK_START_DATE is missing.'
-          }
-
-          if (-not $env:TEST_PLAN_NAME) {
-              throw 'TEST_PLAN_NAME is missing.'
-          }
-
-          if (-not $env:ONECX_URL) {
-              throw 'ONECX_URL is missing.'
-          }
-
-          if (-not $env:ONECX_PROJECT_ID) {
-              throw 'ONECX_PROJECT_ID is missing.'
-          }
-
-          if (-not $env:ONECX_AUTH_KEY) {
-              throw 'ONECX_AUTH_KEY is missing.'
+          foreach ($required in @(
+              'TASK_START_DATE',
+              'TASK_END_DATE',
+              'TEST_PLAN_NAME',
+              'ONECX_URL',
+              'ONECX_PROJECT_ID',
+              'ONECX_AUTH_KEY'
+          )) {
+              if (-not [Environment]::GetEnvironmentVariable($required)) {
+                  throw "$required is missing."
+              }
           }
 
           $headers = @{
               'TestGuide-AuthKey' = $env:ONECX_AUTH_KEY
-              'Accept'            = 'application/json'
+              Accept = 'application/json'
           }
 
-          # ----------------------------------------------------------
-          # Parse TASK_START_DATE and create a full UTC-day window.
-          # ----------------------------------------------------------
+          $culture = [System.Globalization.CultureInfo]::InvariantCulture
 
-          Write-Host ''
-          Write-Host '========================================'
-          Write-Host 'TASK START DATE DEBUG'
-          Write-Host '========================================'
-          Write-Host "Raw TASK_START_DATE : [$env:TASK_START_DATE]"
-          Write-Host "Runner local time   : [$((Get-Date).ToString('o'))]"
-          Write-Host "Runner UTC time     : $([System.DateTime]::UtcNow.ToString('o'))"
-          Write-Host '========================================'
+          $executionStart = [DateTimeOffset]::Parse(
+              $env:TASK_START_DATE,
+              $culture
+          ).UtcDateTime
 
-          try {
-              $executionStartOffset =
-                  [System.DateTimeOffset]::Parse(
-                      $env:TASK_START_DATE,
-                      [System.Globalization.CultureInfo]::InvariantCulture,
-                      [System.Globalization.DateTimeStyles]::AllowWhiteSpaces
-                  )
+          $executionEnd = [DateTimeOffset]::Parse(
+              $env:TASK_END_DATE,
+              $culture
+          ).UtcDateTime
 
-              $executionStart =
-                  $executionStartOffset.UtcDateTime
-          }
-          catch {
-              throw (
-                  'Unable to parse TASK_START_DATE. ' +
-                  "Value=[$env:TASK_START_DATE]. " +
-                  "Error=[$($_.Exception.Message)]"
-              )
+          if ($executionEnd -lt $executionStart) {
+              throw 'Execution end date precedes start date.'
           }
 
-          # ----------------------------------------------------------
-          # Build report-history window
-          # ----------------------------------------------------------
+          # Small clock tolerance.
+          # Report execution must begin near the actual task window.
 
-          # Search the full Charlotte local calendar day
-          # containing this execution, converted to UTC.
+          $matchStart = $executionStart.AddSeconds(-30)
+          $matchEnd = $executionEnd.AddSeconds(30)
 
-          $easternTimeZone =
-              [System.TimeZoneInfo]::FindSystemTimeZoneById(
-                  'Eastern Standard Time'
-              )
+          # API history query window includes upload processing delay.
 
-          $executionLocal =
-              [System.TimeZoneInfo]::ConvertTimeFromUtc(
-                  $executionStart,
-                  $easternTimeZone
-              )
+          $historyStart = $executionStart.AddMinutes(-5)
+          $historyEnd = $executionEnd.AddMinutes(60)
 
-          $localDayStart =
-              $executionLocal.Date
-
-          $localDayEnd =
-              $localDayStart.AddDays(1).AddSeconds(-1)
-
-          $dayStart =
-              [System.TimeZoneInfo]::ConvertTimeToUtc(
-                  $localDayStart,
-                  $easternTimeZone
-              )
-
-          $dayEnd =
-              [System.TimeZoneInfo]::ConvertTimeToUtc(
-                  $localDayEnd,
-                  $easternTimeZone
-              )
-
-          $historyStart =
-              $dayStart.ToString(
-                  'yyyy-MM-ddTHH:mm:ssZ',
-                  [System.Globalization.CultureInfo]::InvariantCulture
-              )
-
-          $historyEnd =
-              $dayEnd.ToString(
-                  'yyyy-MM-ddTHH:mm:ssZ',
-                  [System.Globalization.CultureInfo]::InvariantCulture
-              )
-
-          Write-Host ''
-          Write-Host '========================================'
-          Write-Host 'CALCULATED REPORT HISTORY WINDOW'
-          Write-Host '========================================'
-          Write-Host "Parsed start UTC : [$($executionStart.ToString('o'))]"
-          Write-Host "History start    : [$historyStart]"
-          Write-Host "History end      : [$historyEnd]"
-          Write-Host '========================================'
-
-          $encodedStart =
-              [System.Uri]::EscapeDataString(
-                  $historyStart
-              )
-
-          $encodedEnd =
-              [System.Uri]::EscapeDataString(
-                  $historyEnd
-              )
-
-          $historyUrl = (
-              "$env:ONECX_URL/api/report/reports/history" +
-              "?projectId=$env:ONECX_PROJECT_ID" +
-              "&startDate=$encodedStart" +
-              "&endDate=$encodedEnd" +
-              "&offset=0" +
-              "&limit=100"
+          $startText = $historyStart.ToString(
+              "yyyy-MM-ddTHH:mm:ssZ",
+              $culture
           )
 
-          Write-Host ''
+          $endText = $historyEnd.ToString(
+              "yyyy-MM-ddTHH:mm:ssZ",
+              $culture
+          )
+
+          $encodedStart = [Uri]::EscapeDataString($startText)
+          $encodedEnd = [Uri]::EscapeDataString($endText)
+
+          $baseUrl = "$env:ONECX_URL/api/report/reports/history"
+
           Write-Host '========================================'
-          Write-Host 'REPORT HISTORY LOOKUP'
+          Write-Host 'REPORT MATCHING'
           Write-Host '========================================'
-          Write-Host "Category  : $env:CATEGORY_INPUT"
-          Write-Host "Test Plan : $env:TEST_PLAN_NAME"
-          Write-Host "Task ID   : $env:TESTGUIDE_TASK_ID"
-          Write-Host "Start     : $historyStart"
-          Write-Host "End       : $historyEnd"
-          Write-Host "URL       : $historyUrl"
+          Write-Host "Jira: $env:JIRA_KEY"
+          Write-Host "Category: $env:CATEGORY_INPUT"
+          Write-Host "Expected Test Plan: $env:TEST_PLAN_NAME"
+          Write-Host "Execution Start: $executionStart"
+          Write-Host "Execution End: $executionEnd"
+          Write-Host "Match Start: $matchStart"
+          Write-Host "Match End: $matchEnd"
           Write-Host '========================================'
 
-          $selectedReport =
-              $null
+          $selectedReport = $null
 
-          for (
-              $attempt = 1;
-              $attempt -le 20;
-              $attempt++
-          ) {
-              try {
-                  $historyResponse =
-                      Invoke-RestMethod `
-                          -Method Get `
-                          -Uri $historyUrl `
-                          -Headers $headers `
-                          -ErrorAction Stop
-              }
-              catch {
-                  throw (
-                      'Report History API request failed. ' +
-                      "Attempt=[$attempt]. " +
-                      "URL=[$historyUrl]. " +
-                      "Error=[$($_.Exception.Message)]"
+          for ($attempt = 1; $attempt -le 20; $attempt++) {
+
+              $allReports = @()
+              $offset = 0
+              $limit = 100
+
+              # Retrieve all available history pages.
+              # Avoid losing reports because of the first-page limit.
+
+              do {
+                  $historyUrl = (
+                      "$baseUrl" +
+                      "?projectId=$env:ONECX_PROJECT_ID" +
+                      "&startDate=$encodedStart" +
+                      "&endDate=$encodedEnd" +
+                      "&offset=$offset" +
+                      "&limit=$limit"
                   )
-              }
 
-              if ($null -eq $historyResponse) {
-                  $allReports =
-                      @()
-              }
-              elseif (
-                  $null -ne
-                  $historyResponse.PSObject.Properties['content']
-              ) {
-                  $allReports =
-                      @($historyResponse.content)
-              }
-              elseif (
-                  $null -ne
-                  $historyResponse.PSObject.Properties['reports']
-              ) {
-                  $allReports =
-                      @($historyResponse.reports)
-              }
-              elseif (
-                  $null -ne
-                  $historyResponse.PSObject.Properties['data']
-              ) {
-                  $allReports =
-                      @($historyResponse.data)
-              }
-              else {
-                  $allReports =
-                      @($historyResponse)
-              }
+                  $response = Invoke-RestMethod `
+                      -Method Get `
+                      -Uri $historyUrl `
+                      -Headers $headers `
+                      -ErrorAction Stop
 
-              Write-Host ''
-              Write-Host '========================================'
-              Write-Host "REPORTS RETURNED - ATTEMPT $attempt"
-              Write-Host '========================================'
-              Write-Host "Expected Test Plan : [$env:TEST_PLAN_NAME]"
-              Write-Host "Total Reports      : $($allReports.Count)"
-              Write-Host '----------------------------------------'
-
-              if ($allReports.Count -eq 0) {
-                  Write-Host (
-                      'NO REPORTS RETURNED BY REPORT HISTORY API'
-                  )
-              }
-              else {
-                  foreach ($candidate in $allReports) {
-                      Write-Host (
-                          "ReportId=[$($candidate.reportId)] " +
-                          "Status=[$($candidate.status)] " +
-                          "TestPlan=[$($candidate.testPlanName)] " +
-                          "ExecutionDate=[$($candidate.executionDate)] " +
-                          "UploadDate=[$($candidate.uploadDate)]"
-                      )
+                  if ($null -eq $response) {
+                      $page = @()
                   }
-              }
+                  elseif ($response -is [array]) {
+                      $page = @($response)
+                  }
+                  elseif ($null -ne $response.PSObject.Properties['content']) {
+                      $page = @($response.content | Where-Object { $null -ne $_ })
+                  }
+                  elseif ($null -ne $response.PSObject.Properties['reports']) {
+                      $page = @($response.reports | Where-Object { $null -ne $_ })
+                  }
+                  elseif ($null -ne $response.PSObject.Properties['data']) {
+                      $page = @($response.data | Where-Object { $null -ne $_ })
+                  }
+                  else {
+                      $page = @($response)
+                  }
 
-              Write-Host '========================================'
+                  $allReports += $page
 
-              # ------------------------------------------------------
-              # Match COMPLETE status and exact test-plan name
-              # ------------------------------------------------------
+                  $offset += $limit
 
-              $matchingReports =
-                  @(
-                      $allReports |
-                          Where-Object {
-                              $reportStatus =
-                                  "$($_.status)".
-                                      Trim().
-                                      ToUpperInvariant()
+                  if ($offset -gt 10000) {
+                      throw 'Report history pagination exceeded safety limit.'
+                  }
 
-                              $reportPlan =
-                                  "$($_.testPlanName)".
-                                      Trim()
+              } while ($page.Count -eq $limit)
 
-                              (
-                                  $reportStatus -eq 'COMPLETE' -and
-                                  $reportPlan -eq $env:TEST_PLAN_NAME
-                              )
-                          }
-                  )
+              Write-Host "Attempt=$attempt TotalReports=$($allReports.Count)"
 
-              Write-Host (
-                  "Report lookup attempt=$attempt " +
-                  "Matching=$($matchingReports.Count)"
-              )
+              $matchingReports = @(
+                  foreach ($report in $allReports) {
 
-              if ($matchingReports.Count -gt 0) {
-                  $rankedReports =
-                      foreach ($report in $matchingReports) {
-                          $differenceSeconds =
-                              [System.Double]::MaxValue
+                      $reportStatus = "$($report.status)".Trim().ToUpperInvariant()
+                      $reportPlan = "$($report.testPlanName)".Trim()
 
-                          $uploadDate =
-                              [System.DateTime]::SpecifyKind(
-                                  [System.DateTime]::new(
-                                      1900,
-                                      1,
-                                      1,
-                                      0,
-                                      0,
-                                      0
-                                  ),
-                                  [System.DateTimeKind]::Utc
-                              )
-
-                          if ($report.executionDate) {
-                              try {
-                                  $reportExecutionOffset =
-                                      [System.DateTimeOffset]::Parse(
-                                          "$($report.executionDate)",
-                                          [System.Globalization.CultureInfo]::InvariantCulture,
-                                          [System.Globalization.DateTimeStyles]::AllowWhiteSpaces
-                                      )
-
-                                  $reportExecutionDate =
-                                      $reportExecutionOffset.UtcDateTime
-
-                                  $differenceSeconds =
-                                      [System.Math]::Abs(
-                                          (
-                                              $reportExecutionDate -
-                                              $executionStart
-                                          ).TotalSeconds
-                                      )
-                              }
-                              catch {
-                                  Write-Host (
-                                      'Could not parse executionDate: ' +
-                                      "[$($report.executionDate)]. " +
-                                      "Error=[$($_.Exception.Message)]"
-                                  )
-                              }
-                          }
-
-                          if ($report.uploadDate) {
-                              try {
-                                  $uploadDateOffset =
-                                      [System.DateTimeOffset]::Parse(
-                                          "$($report.uploadDate)",
-                                          [System.Globalization.CultureInfo]::InvariantCulture,
-                                          [System.Globalization.DateTimeStyles]::AllowWhiteSpaces
-                                      )
-
-                                  $uploadDate =
-                                      $uploadDateOffset.UtcDateTime
-                              }
-                              catch {
-                                  Write-Host (
-                                      'Could not parse uploadDate: ' +
-                                      "[$($report.uploadDate)]. " +
-                                      "Error=[$($_.Exception.Message)]"
-                                  )
-                              }
-                          }
-
-                          [PSCustomObject]@{
-                              Report     = $report
-                              Difference = $differenceSeconds
-                              UploadDate = $uploadDate
-                          }
+                      if ($reportStatus -ne 'COMPLETE') {
+                          continue
                       }
 
-                  $selectedWrapper =
-                      $rankedReports |
-                          Sort-Object `
-                              -Property @(
-                                  @{
-                                      Expression = 'Difference'
-                                      Ascending  = $true
-                                  },
-                                  @{
-                                      Expression = 'UploadDate'
-                                      Descending = $true
-                                  }
-                              ) |
-                          Select-Object -First 1
+                      if ($reportPlan -cne $env:TEST_PLAN_NAME) {
+                          continue
+                      }
 
-                  if ($null -ne $selectedWrapper) {
-                      $selectedReport =
-                          $selectedWrapper.Report
+                      if (-not $report.executionDate) {
+                          continue
+                      }
 
-                      Write-Host (
-                          'Selected report difference: ' +
-                          "$($selectedWrapper.Difference) seconds"
-                      )
+                      try {
+                          $reportExecution = [DateTimeOffset]::Parse(
+                              "$($report.executionDate)",
+                              $culture
+                          ).UtcDateTime
+                      }
+                      catch {
+                          Write-Host "Invalid executionDate for report $($report.reportId)"
+                          continue
+                      }
 
-                      break
+                      if (
+                          $reportExecution -lt $matchStart -or
+                          $reportExecution -gt $matchEnd
+                      ) {
+                          continue
+                      }
+
+                      [PSCustomObject]@{
+                          Report = $report
+                          ExecutionDate = $reportExecution
+                      }
                   }
+              )
+
+              # Deduplicate identical report IDs returned by the API.
+
+              $matchingReports = @(
+                  $matchingReports |
+                      Sort-Object { $_.Report.reportId } -Unique
+              )
+
+              Write-Host "Matching reports: $($matchingReports.Count)"
+
+              foreach ($match in $matchingReports) {
+                  Write-Host (
+                      "ReportId=$($match.Report.reportId) " +
+                      "TestPlan=$($match.Report.testPlanName) " +
+                      "ExecutionDate=$($match.ExecutionDate)"
+                  )
+              }
+
+              if ($matchingReports.Count -gt 1) {
+
+                  $candidateIds = (
+                      $matchingReports |
+                          ForEach-Object { $_.Report.reportId }
+                  ) -join ', '
+
+                  throw (
+                      "AMBIGUOUS REPORT MATCH. " +
+                      "Jira=$env:JIRA_KEY; " +
+                      "TestPlan=$env:TEST_PLAN_NAME; " +
+                      "CandidateReportIds=$candidateIds. " +
+                      "Multiple reports match the execution window. " +
+                      "Refusing to select an arbitrary report."
+                  )
+              }
+
+              if ($matchingReports.Count -eq 1) {
+                  $selectedReport = $matchingReports[0].Report
+                  break
               }
 
               if ($attempt -lt 20) {
-                  Write-Host (
-                      'Matching report not available yet. ' +
-                      'Waiting 15 seconds...'
-                  )
-
+                  Write-Host 'Report not available yet. Waiting 15 seconds.'
                   Start-Sleep -Seconds 15
               }
           }
 
           if ($null -eq $selectedReport) {
               throw (
-                  'No COMPLETE report found for ' +
-                  "[$env:TEST_PLAN_NAME] between " +
-                  "[$historyStart] and [$historyEnd]. " +
-                  "TASK_START_DATE=[$env:TASK_START_DATE]."
+                  "No unique COMPLETE report found. " +
+                  "Jira=$env:JIRA_KEY; " +
+                  "TestPlan=$env:TEST_PLAN_NAME; " +
+                  "ExecutionStart=$executionStart; " +
+                  "ExecutionEnd=$executionEnd."
               )
           }
 
-          $reportId =
-              $selectedReport.reportId
-
-          if ($null -eq $reportId) {
-              Write-Host (
-                  $selectedReport |
-                      ConvertTo-Json -Depth 30
-              )
-
-              throw 'Selected report contains no reportId.'
-          }
-
-          $reportId =
-              ([string]$reportId).Trim()
+          $reportId = "$($selectedReport.reportId)".Trim()
 
           if (-not $reportId) {
-              throw 'Selected report contains an empty reportId.'
+              throw 'Selected report has no reportId.'
           }
 
           "TESTGUIDE_REPORT_ID=$reportId" |
-              Out-File `
-                  -FilePath $env:GITHUB_ENV `
-                  -Append `
-                  -Encoding utf8
+              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-          Write-Host ''
+          $selectedReport |
+              ConvertTo-Json -Depth 30 |
+              Set-Content -LiteralPath (
+                  Join-Path $env:ARTIFACT_ROOT 'selected-report.json'
+              ) -Encoding utf8
+
           Write-Host '========================================'
-          Write-Host 'REPORT FOUND'
+          Write-Host 'REPORT SELECTED'
           Write-Host '========================================'
-          Write-Host "Report ID      : $reportId"
-          Write-Host "Test Plan      : $($selectedReport.testPlanName)"
-          Write-Host "Status         : $($selectedReport.status)"
-          Write-Host "Execution Date : $($selectedReport.executionDate)"
-          Write-Host "Upload Date    : $($selectedReport.uploadDate)"
-          Write-Host '========================================'      
+          Write-Host "Jira: $env:JIRA_KEY"
+          Write-Host "Report ID: $reportId"
+          Write-Host "Test Plan: $($selectedReport.testPlanName)"
+          Write-Host "Execution Date: $($selectedReport.executionDate)"
+          Write-Host "Upload Date: $($selectedReport.uploadDate)"
+          Write-Host '========================================'
+
       # ============================================================
       # 8. START ATX EXPORT
       # ============================================================
 
       - name: Start ATX export
         shell: pwsh
+
         env:
           ONECX_AUTH_KEY: ${{ secrets.ONECX_AUTH_KEY }}
 
@@ -1824,77 +1107,43 @@ jobs:
           }
 
           $headers = @{
-              'TestGuide-AuthKey' =
-                  $env:ONECX_AUTH_KEY
-
-              Accept =
-                  'application/json'
+              'TestGuide-AuthKey' = $env:ONECX_AUTH_KEY
+              Accept = 'application/json'
           }
 
-          $exportUrl = (
-              "$env:ONECX_URL/api/report/export/atx/" +
-              "$env:TESTGUIDE_REPORT_ID" +
-              "?projectId=$env:ONECX_PROJECT_ID"
-          )
+          $exportUrl = "$env:ONECX_URL/api/report/export/atx/$env:TESTGUIDE_REPORT_ID?projectId=$env:ONECX_PROJECT_ID"
 
-          $response =
-              Invoke-RestMethod `
-                  -Method Post `
-                  -Uri $exportUrl `
-                  -Headers $headers `
-                  -ContentType 'application/json' `
-                  -ErrorAction Stop
+          $response = Invoke-RestMethod `
+              -Method Post `
+              -Uri $exportUrl `
+              -Headers $headers `
+              -ContentType 'application/json' `
+              -ErrorAction Stop
 
-          $exportTaskId =
-              $null
+          $exportTaskId = $null
 
-          if (
-              $response -is [string] -or
-              $response -is [int] -or
-              $response -is [long]
-          ) {
-              $exportTaskId =
-                  "$response".Trim()
+          if ($response -is [string] -or $response -is [int] -or $response -is [long]) {
+              $exportTaskId = "$response".Trim()
           }
           elseif ($response.taskId) {
-              $exportTaskId =
-                  "$($response.taskId)".Trim()
+              $exportTaskId = "$($response.taskId)".Trim()
           }
           elseif ($response.id) {
-              $exportTaskId =
-                  "$($response.id)".Trim()
+              $exportTaskId = "$($response.id)".Trim()
           }
-          elseif (
-              $response.data -and
-              $response.data.taskId
-          ) {
-              $exportTaskId =
-                  "$($response.data.taskId)".Trim()
+          elseif ($response.data.taskId) {
+              $exportTaskId = "$($response.data.taskId)".Trim()
           }
-          elseif (
-              $response.data -and
-              $response.data.id
-          ) {
-              $exportTaskId =
-                  "$($response.data.id)".Trim()
+          elseif ($response.data.id) {
+              $exportTaskId = "$($response.data.id)".Trim()
           }
 
           if (-not $exportTaskId) {
-              Write-Host (
-                  $response |
-                      ConvertTo-Json -Depth 20
-              )
-
-              throw (
-                  'ATX export response contains no task ID.'
-              )
+              throw 'ATX export response contains no task ID.'
           }
 
           "ATX_EXPORT_TASK_ID=$exportTaskId" |
-              Out-File `
-                  -FilePath $env:GITHUB_ENV `
-                  -Append `
-                  -Encoding utf8
+              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
           Write-Host "ATX Export Task ID: $exportTaskId"
 
@@ -1904,6 +1153,7 @@ jobs:
 
       - name: Wait for ATX export
         shell: pwsh
+
         env:
           ONECX_AUTH_KEY: ${{ secrets.ONECX_AUTH_KEY }}
 
@@ -1915,18 +1165,11 @@ jobs:
           }
 
           $headers = @{
-              'TestGuide-AuthKey' =
-                  $env:ONECX_AUTH_KEY
-
-              Accept =
-                  'application/json'
+              'TestGuide-AuthKey' = $env:ONECX_AUTH_KEY
+              Accept = 'application/json'
           }
 
-          $statusUrl = (
-              "$env:ONECX_URL/api/report/export/atx/" +
-              "$env:ATX_EXPORT_TASK_ID/status" +
-              "?projectId=$env:ONECX_PROJECT_ID"
-          )
+          $statusUrl = "$env:ONECX_URL/api/report/export/atx/$env:ATX_EXPORT_TASK_ID/status?projectId=$env:ONECX_PROJECT_ID"
 
           $successStates = @(
               'FINISHED',
@@ -1946,163 +1189,85 @@ jobs:
               'CANCELED'
           )
 
-          $deadline =
-              (Get-Date).AddMinutes(30)
-
-          $attempt =
-              0
+          $deadline = (Get-Date).AddMinutes(30)
 
           while ((Get-Date) -lt $deadline) {
-              $attempt++
 
-              $response =
-                  Invoke-RestMethod `
-                      -Method Get `
-                      -Uri $statusUrl `
-                      -Headers $headers `
-                      -ErrorAction Stop
+              $response = Invoke-RestMethod `
+                  -Method Get `
+                  -Uri $statusUrl `
+                  -Headers $headers `
+                  -ErrorAction Stop
 
-              if ($response -is [string]) {
-                  $responseJson =
-                      [string]$response
-              }
-              else {
-                  $responseJson =
-                      $response |
-                          ConvertTo-Json `
-                              -Compress `
-                              -Depth 20
-              }
+              $responseJson = $response | ConvertTo-Json -Compress -Depth 20
 
-              Write-Host (
-                  "ATX attempt=$attempt " +
-                  "Response=$responseJson"
-              )
+              Write-Host "ATX Status: $responseJson"
 
-              $doneProperty =
-                  $null
+              $doneProperty = $null
 
               if ($response -isnot [string]) {
-                  $doneProperty =
-                      $response.PSObject.Properties[
-                          'done'
-                      ]
+                  $doneProperty = $response.PSObject.Properties['done']
               }
 
               if ($null -ne $doneProperty) {
-                  $doneText =
-                      "$($doneProperty.Value)".
-                          Trim().
-                          ToLowerInvariant()
+
+                  $doneText = "$($doneProperty.Value)".Trim().ToLowerInvariant()
 
                   if ($doneText -eq 'true') {
-                      Write-Host ''
-                      Write-Host '========================================'
                       Write-Host 'ATX EXPORT COMPLETE'
-                      Write-Host '========================================'
-                      Write-Host "Task ID : $env:ATX_EXPORT_TASK_ID"
-                      Write-Host "Name    : $($response.name)"
-                      Write-Host 'Done    : true'
-                      Write-Host '========================================'
-
                       exit 0
                   }
 
                   if ($doneText -eq 'false') {
-                      if ($response.progressinfo) {
-                          Write-Host (
-                              'ATX export still running. ' +
-                              "Progress=$($response.progressinfo)"
-                          )
-                      }
-                      else {
-                          Write-Host (
-                              'ATX export still running. ' +
-                              'Done=false'
-                          )
-                      }
-
                       Start-Sleep -Seconds 5
                       continue
                   }
 
-                  throw (
-                      'ATX status contains invalid done value. ' +
-                      "Value=[$doneText]. " +
-                      "Response=$responseJson"
-                  )
+                  throw "Invalid ATX done value: $doneText"
               }
 
-              $state =
-                  ''
+              $state = ''
 
               if ($response -is [string]) {
-                  $state =
-                      "$response".
-                          Trim().
-                          ToUpperInvariant()
+                  $state = "$response".Trim().ToUpperInvariant()
               }
               elseif ($response.state) {
-                  $state =
-                      "$($response.state)".
-                          Trim().
-                          ToUpperInvariant()
+                  $state = "$($response.state)".Trim().ToUpperInvariant()
               }
               elseif ($response.status) {
-                  $state =
-                      "$($response.status)".
-                          Trim().
-                          ToUpperInvariant()
+                  $state = "$($response.status)".Trim().ToUpperInvariant()
               }
 
               if ($state -in $successStates) {
-                  Write-Host (
-                      "ATX export complete. State=$state"
-                  )
-
+                  Write-Host 'ATX EXPORT COMPLETE'
                   exit 0
               }
 
               if ($state -in $failureStates) {
-                  throw (
-                      "ATX export failed. " +
-                      "State=$state. " +
-                      "Response=$responseJson"
-                  )
+                  throw "ATX export failed: $state"
               }
 
-              if ($state) {
-                  Write-Host (
-                      "ATX export still running. State=$state"
-                  )
-
-                  Start-Sleep -Seconds 5
-                  continue
+              if (-not $state) {
+                  throw "Unable to determine ATX export state: $responseJson"
               }
 
-              throw (
-                  'Unable to determine ATX export state. ' +
-                  "Response=$responseJson"
-              )
+              Start-Sleep -Seconds 5
           }
 
           throw 'ATX export polling exceeded 30 minutes.'
 
       # ============================================================
-      # 10. DOWNLOAD ATX ZIP TO WINDOWS RUNNER
+      # 10. DOWNLOAD ATX ZIP
       # ============================================================
 
       - name: Download ATX ZIP to runner
         shell: pwsh
+
         env:
           ONECX_AUTH_KEY: ${{ secrets.ONECX_AUTH_KEY }}
 
         run: |
           $ErrorActionPreference = 'Stop'
-
-          if (-not $env:ONECX_AUTH_KEY) {
-              throw 'ONECX_AUTH_KEY is missing.'
-          }
 
           if (-not $env:ATX_EXPORT_TASK_ID) {
               throw 'ATX_EXPORT_TASK_ID is missing.'
@@ -2112,42 +1277,22 @@ jobs:
               throw 'ATX_DIRECTORY is missing.'
           }
 
-          if (
-              -not (
-                  Test-Path `
-                      -LiteralPath $env:ATX_DIRECTORY `
-                      -PathType Container
-              )
-          ) {
-              New-Item `
-                  -ItemType Directory `
-                  -Path $env:ATX_DIRECTORY `
-                  -Force |
-                  Out-Null
-          }
+          New-Item -ItemType Directory -Path $env:ATX_DIRECTORY -Force |
+              Out-Null
 
           $headers = @{
-              'TestGuide-AuthKey' =
-                  $env:ONECX_AUTH_KEY
-
-              Accept =
-                  'application/zip'
+              'TestGuide-AuthKey' = $env:ONECX_AUTH_KEY
+              Accept = 'application/zip'
           }
 
-          # Swagger-confirmed download form.
-          # No projectId query parameter here.
-          $downloadUrl = (
-              "$env:ONECX_URL/api/report/export/atx/" +
-              "$env:ATX_EXPORT_TASK_ID/download"
-          )
+          $downloadUrl = "$env:ONECX_URL/api/report/export/atx/$env:ATX_EXPORT_TASK_ID/download"
 
-          $safeTargetEcu =
-              $env:TARGET_ECU -replace
-                  '[\\/:*?"<>|]',
-                  '_'
+          $safeTargetEcu = $env:TARGET_ECU -replace '[\\/:*?"<>|]', '_'
 
           $zipFileName = (
               "$env:TEST_PLAN_NAME" +
+              "_" +
+              "$env:JIRA_KEY" +
               "_" +
               "$safeTargetEcu" +
               "_" +
@@ -2155,100 +1300,33 @@ jobs:
               ".zip"
           )
 
-          $zipFilePath =
-              Join-Path `
-                  -Path $env:ATX_DIRECTORY `
-                  -ChildPath $zipFileName
+          $zipFilePath = Join-Path $env:ATX_DIRECTORY $zipFileName
 
-          Write-Host ''
-          Write-Host '========================================'
-          Write-Host 'TESTGUIDE -> WINDOWS RUNNER'
-          Write-Host '========================================'
-          Write-Host "Export Task ID : $env:ATX_EXPORT_TASK_ID"
-          Write-Host "Download URL   : $downloadUrl"
-          Write-Host 'Accept         : application/zip'
-          Write-Host "Runner path    : $zipFilePath"
-          Write-Host '========================================'
+          Invoke-WebRequest `
+              -Method Get `
+              -Uri $downloadUrl `
+              -Headers $headers `
+              -OutFile $zipFilePath `
+              -ErrorAction Stop
 
-          try {
-              Invoke-WebRequest `
-                  -Method Get `
-                  -Uri $downloadUrl `
-                  -Headers $headers `
-                  -OutFile $zipFilePath `
-                  -ErrorAction Stop
-          }
-          catch {
-              $statusCode =
-                  $null
-
-              if (
-                  $_.Exception.Response -and
-                  $_.Exception.Response.StatusCode
-              ) {
-                  $statusCode =
-                      [int]$_.Exception.Response.StatusCode
-              }
-
-              Write-Host ''
-              Write-Host '========================================'
-              Write-Host 'ATX ZIP DOWNLOAD FAILED'
-              Write-Host '========================================'
-              Write-Host "HTTP Status : $statusCode"
-              Write-Host "Task ID     : $env:ATX_EXPORT_TASK_ID"
-              Write-Host "URL         : $downloadUrl"
-              Write-Host 'Accept      : application/zip'
-              Write-Host "Error       : $($_.Exception.Message)"
-              Write-Host '========================================'
-
-              throw
+          if (-not (Test-Path -LiteralPath $zipFilePath -PathType Leaf)) {
+              throw 'Downloaded ATX ZIP does not exist.'
           }
 
-          if (
-              -not (
-                  Test-Path `
-                      -LiteralPath $zipFilePath `
-                      -PathType Leaf
-              )
-          ) {
-              throw (
-                  'TestGuide download completed but ZIP ' +
-                  "was not created on runner: [$zipFilePath]"
-              )
-          }
-
-          $zipFile =
-              Get-Item `
-                  -LiteralPath $zipFilePath `
-                  -ErrorAction Stop
+          $zipFile = Get-Item -LiteralPath $zipFilePath
 
           if ($zipFile.Length -le 0) {
-              throw (
-                  'Downloaded ATX ZIP is empty. ' +
-                  "Path=[$zipFilePath]"
-              )
+              throw 'Downloaded ATX ZIP is empty.'
           }
 
           "ATX_FILE_PATH=$zipFilePath" |
-              Out-File `
-                  -FilePath $env:GITHUB_ENV `
-                  -Append `
-                  -Encoding utf8
+              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
           "ATX_FILE_NAME=$zipFileName" |
-              Out-File `
-                  -FilePath $env:GITHUB_ENV `
-                  -Append `
-                  -Encoding utf8
+              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-          Write-Host ''
-          Write-Host '========================================'
-          Write-Host 'ATX ZIP STORED ON RUNNER'
-          Write-Host '========================================'
-          Write-Host "Path : $zipFilePath"
-          Write-Host "Name : $zipFileName"
-          Write-Host "Size : $($zipFile.Length) bytes"
-          Write-Host '========================================'
+          Write-Host "ATX ZIP: $zipFilePath"
+          Write-Host "Size: $($zipFile.Length) bytes"
 
       # ============================================================
       # 11. BUILD JFROG DESTINATION
@@ -2261,80 +1339,50 @@ jobs:
           $ErrorActionPreference = 'Stop'
 
           function Convert-ToSafeSegment {
-              param(
-                  [Parameter(Mandatory = $true)]
-                  [string]$Value
-              )
+              param([string]$Value)
 
-              $safe =
-                  $Value.Trim()
-
-              $safe =
-                  $safe -replace '[\\/:*?"<>|]', '_'
-
-              $safe =
-                  $safe -replace '\s+', '_'
-
-              $safe =
-                  $safe.Trim('.')
+              $safe = $Value.Trim()
+              $safe = $safe -replace '[\\/:*?"<>|]', '_'
+              $safe = $safe -replace '\s+', '_'
+              $safe = $safe.Trim('.')
 
               if (-not $safe) {
-                  throw (
-                      "Invalid JFrog segment: [$Value]"
-                  )
+                  throw "Invalid JFrog segment: [$Value]"
               }
 
               return $safe
           }
 
-          $targetPath = (
-              'L2_Quality_Gate/' +
-              (
-                  Convert-ToSafeSegment `
-                      -Value $env:CW_RELEASE
-              ) +
-              '/' +
-              (
-                  Convert-ToSafeSegment `
-                      -Value $env:TARGET_ECU
-              ) +
-              '/' +
-              (
-                  Convert-ToSafeSegment `
-                      -Value $env:CATEGORY
-              ) +
-              '/' +
-              (
-                  Convert-ToSafeSegment `
-                      -Value $env:TEST_PLAN_NAME
-              ) +
-              '/' +
-              (
-                  Convert-ToSafeSegment `
-                      -Value $env:RUN_TIMESTAMP
-              ) +
-              '/'
+          $segments = @(
+              'L2_Quality_Gate',
+              $env:CW_RELEASE,
+              $env:TARGET_ECU,
+              $env:CATEGORY,
+              $env:TEST_PLAN_NAME,
+              $env:JIRA_KEY,
+              $env:RUN_TIMESTAMP
           )
 
-          "JFROG_TARGET_PATH=$targetPath" |
-              Out-File `
-                  -FilePath $env:GITHUB_ENV `
-                  -Append `
-                  -Encoding utf8
+          $safeSegments = @(
+              foreach ($segment in $segments) {
+                  Convert-ToSafeSegment $segment
+              }
+          )
 
-          Write-Host ''
-          Write-Host '========================================'
-          Write-Host 'JFROG DESTINATION'
-          Write-Host '========================================'
-          Write-Host "Target: $targetPath"
-          Write-Host '========================================'
+          $targetPath = ($safeSegments -join '/') + '/'
+
+          "JFROG_TARGET_PATH=$targetPath" |
+              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          Write-Host "JFrog target: $targetPath"
 
       # ============================================================
-      # 12. UPLOAD ZIP FROM WINDOWS RUNNER TO JFROG
+      # 12. UPLOAD ATX ZIP TO JFROG
       # ============================================================
 
       - name: Upload ATX ZIP from runner to JFrog
         shell: pwsh
+
         env:
           JFROG_USER: ${{ secrets.JFROG_USER }}
           JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}
@@ -2354,58 +1402,26 @@ jobs:
               throw 'JFROG_TARGET_PATH is missing.'
           }
 
-          if (
-              -not (
-                  Test-Path `
-                      -LiteralPath $env:ATX_FILE_PATH `
-                      -PathType Leaf
-              )
-          ) {
-              throw (
-                  'ATX ZIP does not exist on runner: ' +
-                  "[$env:ATX_FILE_PATH]"
-              )
+          if (-not (Test-Path -LiteralPath $env:ATX_FILE_PATH -PathType Leaf)) {
+              throw 'ATX ZIP does not exist on runner.'
           }
 
-          $file =
-              Get-Item `
-                  -LiteralPath $env:ATX_FILE_PATH `
-                  -ErrorAction Stop
+          $file = Get-Item -LiteralPath $env:ATX_FILE_PATH
 
           if ($file.Length -le 0) {
-              throw (
-                  'ATX ZIP on runner is empty: ' +
-                  "[$($file.FullName)]"
-              )
+              throw 'ATX ZIP is empty.'
           }
 
-          Write-Host ''
-          Write-Host '========================================'
-          Write-Host 'WINDOWS RUNNER -> JFROG'
-          Write-Host '========================================'
-          Write-Host "Runner file : $($file.FullName)"
-          Write-Host "File name   : $($file.Name)"
-          Write-Host "File size   : $($file.Length) bytes"
-          Write-Host "JFrog path  : $env:JFROG_TARGET_PATH"
-          Write-Host '========================================'
-
-          $segments =
-              $env:JFROG_TARGET_PATH.
-                  Trim('/').
-                  Split('/') |
+          $segments = @(
+              $env:JFROG_TARGET_PATH.Trim('/').Split('/') |
                   ForEach-Object {
-                      [System.Uri]::EscapeDataString(
-                          $_
-                      )
+                      [Uri]::EscapeDataString($_)
                   }
+          )
 
-          $encodedTarget =
-              $segments -join '/'
+          $encodedTarget = $segments -join '/'
 
-          $encodedFileName =
-              [System.Uri]::EscapeDataString(
-                  $file.Name
-              )
+          $encodedFileName = [Uri]::EscapeDataString($file.Name)
 
           $uploadUrl = (
               "$($env:JFROG_URL.TrimEnd('/'))/" +
@@ -2414,21 +1430,21 @@ jobs:
               "$encodedFileName"
           )
 
-          Write-Host "JFrog upload URL: $uploadUrl"
-
           if ($env:JFROG_USER) {
-              curl.exe `
+
+              & curl.exe `
                   --fail-with-body `
                   --silent `
                   --show-error `
                   --request PUT `
-                  --user "$($env:JFROG_USER):$($env:JFROG_TOKEN)" `
+                  --user "${env:JFROG_USER}:${env:JFROG_TOKEN}" `
                   --header 'Content-Type: application/zip' `
                   --upload-file "$($file.FullName)" `
                   "$uploadUrl"
           }
           else {
-              curl.exe `
+
+              & curl.exe `
                   --fail-with-body `
                   --silent `
                   --show-error `
@@ -2440,10 +1456,7 @@ jobs:
           }
 
           if ($LASTEXITCODE -ne 0) {
-              throw (
-                  'JFrog upload failed. ' +
-                  "Curl exit code=$LASTEXITCODE"
-              )
+              throw "JFrog upload failed. ExitCode=$LASTEXITCODE"
           }
 
           $folderUrl = (
@@ -2453,24 +1466,13 @@ jobs:
           )
 
           "JFROG_FILE_URL=$uploadUrl" |
-              Out-File `
-                  -FilePath $env:GITHUB_ENV `
-                  -Append `
-                  -Encoding utf8
+              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
           "JFROG_FOLDER_URL=$folderUrl" |
-              Out-File `
-                  -FilePath $env:GITHUB_ENV `
-                  -Append `
-                  -Encoding utf8
+              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-          Write-Host ''
-          Write-Host '========================================'
           Write-Host 'JFROG UPLOAD COMPLETE'
-          Write-Host '========================================'
-          Write-Host "Source : $($file.FullName)"
-          Write-Host "Target : $uploadUrl"
-          Write-Host '========================================'
+          Write-Host "Target: $uploadUrl"
 
       # ============================================================
       # 13. ADD JFROG LOCATION TO JIRA
@@ -2478,6 +1480,7 @@ jobs:
 
       - name: Add ATX ZIP location to Jira
         shell: pwsh
+
         env:
           JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
@@ -2501,71 +1504,62 @@ jobs:
               throw 'JFROG_FILE_URL is missing.'
           }
 
-          $runUrl =
-              'https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+          $runUrl = 'https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}'
 
-          $commentText = (
-              "L2 Quality Gate execution completed.`n`n" +
-              "Category: $env:CATEGORY`n" +
-              "Test Plan: $env:TEST_PLAN_NAME`n" +
-              "CW Release: $env:CW_RELEASE`n" +
-              "Target ECU: $env:TARGET_ECU`n" +
-              "Test Bench: $env:TEST_BENCH`n`n" +
-              "New Playbook ID: $env:TESTGUIDE_PLAYBOOK_ID`n" +
-              "Execution Task ID: $env:TESTGUIDE_TASK_ID`n" +
-              "Execution State: $env:TESTGUIDE_STATE`n" +
-              "Execution Verdict: $env:TESTGUIDE_VERDICT`n" +
-              "Report ID: $env:TESTGUIDE_REPORT_ID`n" +
-              "ATX Export Task ID: $env:ATX_EXPORT_TASK_ID`n`n" +
-              "JFrog ATX ZIP file:`n" +
-              "$env:JFROG_FILE_URL`n`n" +
-              "JFrog folder:`n" +
-              "$env:JFROG_FOLDER_URL`n`n" +
-              "GitHub run:`n" +
-              "$runUrl"
-          )
+          $commentText = @"
+          L2 Quality Gate execution completed.
 
-          $commentFile =
-              Join-Path `
-                  -Path $env:RUNNER_TEMP `
-                  -ChildPath 'jira-atx-comment.json'
+          Category: $env:CATEGORY
+          Test Plan: $env:TEST_PLAN_NAME
+          CW Release: $env:CW_RELEASE
+          Target ECU: $env:TARGET_ECU
+          Test Bench: $env:TEST_BENCH
+
+          Playbook Name: $env:PLAYBOOK_NAME
+          Playbook ID: $env:TESTGUIDE_PLAYBOOK_ID
+          Execution Task ID: $env:TESTGUIDE_TASK_ID
+          Execution State: $env:TESTGUIDE_STATE
+          Execution Verdict: $env:TESTGUIDE_VERDICT
+
+          Report ID: $env:TESTGUIDE_REPORT_ID
+          ATX Export Task ID: $env:ATX_EXPORT_TASK_ID
+
+          JFrog ATX ZIP:
+          $env:JFROG_FILE_URL
+
+          JFrog Folder:
+          $env:JFROG_FOLDER_URL
+
+          GitHub Run:
+          $runUrl
+          "@
+
+          $commentFile = Join-Path $env:RUNNER_TEMP 'jira-atx-comment.json'
 
           @{
-              body =
-                  $commentText
+              body = $commentText
           } |
               ConvertTo-Json -Depth 10 |
-              Set-Content `
-                  -LiteralPath $commentFile `
-                  -Encoding utf8
+              Set-Content -LiteralPath $commentFile -Encoding utf8
 
-          $jiraUrl = (
-              "$($env:JIRA_BASE_URL.TrimEnd('/'))/" +
-              "rest/api/2/issue/" +
-              "$env:JIRA_KEY/comment"
-          )
+          $jiraUrl = "$($env:JIRA_BASE_URL.TrimEnd('/'))/rest/api/2/issue/$env:JIRA_KEY/comment"
 
-          curl.exe `
+          & curl.exe `
               --fail-with-body `
               --silent `
               --show-error `
               --request POST `
-              --user "$($env:JIRA_EMAIL):$($env:JIRA_API_TOKEN)" `
+              --user "${env:JIRA_EMAIL}:${env:JIRA_API_TOKEN}" `
               --header 'Accept: application/json' `
               --header 'Content-Type: application/json' `
               --data-binary "@$commentFile" `
               "$jiraUrl"
 
           if ($LASTEXITCODE -ne 0) {
-              throw (
-                  'Jira comment failed. ' +
-                  "Curl exit code=$LASTEXITCODE"
-              )
+              throw "Jira comment failed. ExitCode=$LASTEXITCODE"
           }
 
-          Write-Host (
-              "Jira comment added to $env:JIRA_KEY."
-          )
+          Write-Host "Jira comment added to $env:JIRA_KEY."
 
       # ============================================================
       # 14. RETAIN ZIP AND DIAGNOSTICS
@@ -2574,6 +1568,7 @@ jobs:
       - name: Upload ATX ZIP and diagnostics to GitHub
         if: always()
         uses: actions/upload-artifact@v4
+
         with:
           name: l2-atx-${{ github.event.client_payload.jira_key }}-${{ github.run_id }}
           path: ${{ env.ARTIFACT_ROOT }}
