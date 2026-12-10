@@ -124,7 +124,6 @@ jobs:
 
           $targetEcu = Clean-Value $env:TARGET_ECU_RAW
 
-          # NEW: ECU Communication Protocol
           $ecuProtocol = (
               Clean-Value $env:ECU_PROTOCOL_RAW
           ).ToUpperInvariant()
@@ -137,21 +136,13 @@ jobs:
 
           $testCases = Clean-Value $env:TEST_CASES_RAW
 
-          # --------------------------------------------------------
-          # DEBUG ECU PROTOCOL
-          # --------------------------------------------------------
-
           Write-Host ''
           Write-Host '========================================'
           Write-Host 'ECU COMMUNICATION PROTOCOL DEBUG'
           Write-Host '========================================'
-          Write-Host "Raw ECU Protocol    : [$env:ECU_PROTOCOL_RAW]"
+          Write-Host "Raw ECU Protocol : [$env:ECU_PROTOCOL_RAW]"
           Write-Host "Parsed ECU Protocol : [$ecuProtocol]"
           Write-Host '========================================'
-
-          # --------------------------------------------------------
-          # VALIDATE REQUIRED INPUTS
-          # --------------------------------------------------------
 
           if (-not $jiraKey) {
               throw 'jira_key is missing.'
@@ -190,10 +181,6 @@ jobs:
               throw "Unsupported test bench [$testBench]."
           }
 
-          # --------------------------------------------------------
-          # NORMALIZE CATEGORY
-          # --------------------------------------------------------
-
           switch ($categoryInput.ToLowerInvariant()) {
               'network_test' {
                   $categoryInput = 'Network_Test'
@@ -220,10 +207,6 @@ jobs:
               }
           }
 
-          # --------------------------------------------------------
-          # NEW: VALIDATE ECU PROTOCOL AFTER CATEGORY NORMALIZATION
-          # --------------------------------------------------------
-
           if (
               $categoryInput -eq 'Network_Test' -and
               [string]::IsNullOrWhiteSpace($ecuProtocol)
@@ -245,17 +228,12 @@ jobs:
               throw 'Bootloader_Compliance_Test requires flash_archive_location.'
           }
 
-          # --------------------------------------------------------
-          # SAVE ENVIRONMENT VARIABLES
-          # --------------------------------------------------------
-
           Set-WorkflowEnvironment -Name 'JIRA_KEY' -Value $jiraKey
           Set-WorkflowEnvironment -Name 'CATEGORY_INPUT' -Value $categoryInput
           Set-WorkflowEnvironment -Name 'CW_RELEASE' -Value $cwRelease
           Set-WorkflowEnvironment -Name 'TEST_BENCH' -Value $testBench
           Set-WorkflowEnvironment -Name 'TARGET_ECU' -Value $targetEcu
 
-          # NEW
           Set-WorkflowEnvironment `
               -Name 'ECU_COMMUNICATION_PROTOCOL' `
               -Value $ecuProtocol
@@ -269,16 +247,16 @@ jobs:
           Write-Host '========================================'
           Write-Host 'PARSED JIRA INPUTS'
           Write-Host '========================================'
-          Write-Host "Jira Key                   : $jiraKey"
-          Write-Host "Category                   : $categoryInput"
-          Write-Host "CW Release                 : $cwRelease"
-          Write-Host "Test Bench                 : $testBench"
-          Write-Host "Target ECU                 : $targetEcu"
+          Write-Host "Jira Key : $jiraKey"
+          Write-Host "Category : $categoryInput"
+          Write-Host "CW Release : $cwRelease"
+          Write-Host "Test Bench : $testBench"
+          Write-Host "Target ECU : $targetEcu"
           Write-Host "ECU Communication Protocol : $ecuProtocol"
-          Write-Host "Flash Path                 : $flashArchiveLocation"
-          Write-Host "RAL Path                   : $ralFileLocation"
-          Write-Host "Git Submodule              : $gitSubmodule"
-          Write-Host "Test Cases                 : $testCases"
+          Write-Host "Flash Path : $flashArchiveLocation"
+          Write-Host "RAL Path : $ralFileLocation"
+          Write-Host "Git Submodule : $gitSubmodule"
+          Write-Host "Test Cases : $testCases"
           Write-Host '========================================'
 
       # ============================================================
@@ -964,6 +942,7 @@ jobs:
 
       # ============================================================
       # 7. FIND TESTGUIDE REPORT
+      # FIXED: SELECTED REPORT ASSIGNMENT
       # ============================================================
 
       - name: Find TestGuide report
@@ -1240,12 +1219,19 @@ jobs:
                       Select-Object -First 1
 
                   if ($null -ne $selectedWrapper) {
-                      $selectedReporttedWrapper.Report
+
+                      # FIX: Assign the actual report object.
+                      $selectedReport = $selectedWrapper.Report
 
                       Write-Host (
                           'Selected report difference: ' +
                           "$($selectedWrapper.Difference) seconds"
                       )
+
+                      Write-Host "Selected Report ID: $($selectedReport.reportId)"
+                      Write-Host "Selected Test Plan: $($selectedReport.testPlanName)"
+                      Write-Host "Selected Status: $($selectedReport.status)"
+                      Write-Host "Selected Execution Date: $($selectedReport.executionDate)"
 
                       break
                   }
@@ -1727,7 +1713,7 @@ jobs:
           $encodedFileName = [System.Uri]::EscapeDataString($file.Name)
 
           $uploadUrl = (
-              "$($env:JFROG_URL.TrimEnd('/'))/" +
+        $env:JFROG_URL.TrimEnd('/'))/" +
               "$env:JFROG_REPOSITORY/" +
               "$encodedTarget/" +
               "$encodedFileName"
