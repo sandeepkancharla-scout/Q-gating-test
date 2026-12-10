@@ -48,6 +48,7 @@ jobs:
           CW_RELEASE_RAW: ${{ github.event.client_payload.cw_release }}
           TEST_BENCH_RAW: ${{ github.event.client_payload.test_bench }}
           TARGET_ECU_RAW: ${{ github.event.client_payload.target_ecu }}
+          ECU_PROTOCOL_RAW: ${{ github.event.client_payload.ecu_communication_protocol }}
           FLASH_ARCHIVE_RAW: ${{ github.event.client_payload.flash_archive_location }}
           RAL_FILE_RAW: ${{ github.event.client_payload.ral_file_location }}
           GIT_SUBMODULE_RAW: ${{ github.event.client_payload.git_submodule }}
@@ -129,6 +130,9 @@ jobs:
           $targetEcu =
               Clean-Value $env:TARGET_ECU_RAW
 
+          $ecuProtocol =
+              (Clean-Value $env:ECU_PROTOCOL_RAW).ToUpperInvariant()
+
           $flashArchiveLocation =
               Clean-Path $env:FLASH_ARCHIVE_RAW
 
@@ -152,6 +156,10 @@ jobs:
           if (-not $cwRelease) {
               throw 'cw_release is missing.'
           }
+          if (    $categoryInput -eq 'Network_Test' -and    -not $ecuProtocol) {
+          throw 'Network_Test requires ecu_communication_protocol.'}
+
+
 
           if (-not $testBench) {
               throw 'test_bench is missing.'
@@ -255,6 +263,9 @@ jobs:
           Set-WorkflowEnvironment `
               -Name 'TARGET_ECU' `
               -Value $targetEcu
+          Set-WorkflowEnvironment `
+              -Name 'ECU_COMMUNICATION_PROTOCOL' `
+              -Value $ecuProtocol
 
           Set-WorkflowEnvironment `
               -Name 'FLASH_ARCHIVE_LOCATION' `
@@ -281,6 +292,7 @@ jobs:
           Write-Host "CW Release    : $cwRelease"
           Write-Host "Test Bench    : $testBench"
           Write-Host "Target ECU    : $targetEcu"
+          Write-Host "ECU Communication Protocol : $ecuProtocol"
           Write-Host "Flash Path    : $flashArchiveLocation"
           Write-Host "RAL Path      : $ralFileLocation"
           Write-Host "Git Submodule : $gitSubmodule"
