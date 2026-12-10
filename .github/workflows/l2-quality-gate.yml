@@ -1345,28 +1345,28 @@ jobs:
 
       - name: Wait for ATX export
         shell: pwsh
-
+ 
         env:
           ONECX_AUTH_KEY: ${{ secrets.ONECX_AUTH_KEY }}
-
+ 
         run: |
           $ErrorActionPreference = 'Stop'
-
+ 
           if (-not $env:ATX_EXPORT_TASK_ID) {
               throw 'ATX_EXPORT_TASK_ID is missing.'
           }
-
+ 
           $headers = @{
               'TestGuide-AuthKey' = $env:ONECX_AUTH_KEY
-              Accept = 'on/json'
+              Accept = '*/*'
           }
-
+ 
           $statusUrl = (
               "$env:ONECX_URL/api/report/export/atx/" +
               "$env:ATX_EXPORT_TASK_ID/status" +
               "?projectId=$env:ONECX_PROJECT_ID"
           )
-
+ 
           $successStates = @(
               'FINISHED',
               'COMPLETE',
@@ -1375,7 +1375,7 @@ jobs:
               'SUCCEEDED',
               'DONE'
           )
-
+ 
           $failureStates = @(
               'FAILED',
               'FAILURE',
@@ -1384,73 +1384,77 @@ jobs:
               'CANCELLED',
               'CANCELED'
           )
-
+ 
           $deadline = (Get-Date).AddMinutes(30)
           $attempt = 0
-
+ 
           while ((Get-Date) -lt $deadline) {
               $attempt++
-
-              $response = Invoke-RestMethod `
-                  -Method Get `
-                  -Uri $statusUrl `
-                  -Headers $headers `
-                  -ErrorAction Stop
-
+ 
+              try {
+                  $response = Invoke-RestMethod `
+                      -Method Get `
+                      -Uri $statusUrl `
+                      -Headers $headers `
+                      -ErrorAction Stop
+              }
+              catch {
+                  Write-Host "ATX status polling failed. Attempt=$attempt"
+                  Write-Host "Error: $($_.Exception.Message)"
+                  throw
+              }
+ 
               if ($response -is [string]) {
                   $responseJson = [string]$response
+ 
+                  if ($responseJson.Trim().StartsWith('{')) {
+                      try {
+                          $response = $responseJson | ConvertFrom-Json
+                      }
+                      catch {
+                          Write-Host 'Response is not valid JSON.'
+                      }
+                  }
               }
               else {
                   $responseJson = $response |
                       ConvertTo-Json -Compress -Depth 20
               }
-
+ 
               Write-Host "ATX attempt=$attempt Response=$responseJson"
-
+ 
               $doneProperty = $null
-
+ 
               if ($response -isnot [string]) {
                   $doneProperty = $response.PSObject.Properties['done']
               }
-
+ 
               if ($null -ne $doneProperty) {
                   $doneText = "$($doneProperty.Value)".Trim().ToLowerInvariant()
-
+ 
                   if ($doneText -eq 'true') {
-                      Write-Host ''
                       Write-Host '========================================'
                       Write-Host 'ATX EXPORT COMPLETE'
                       Write-Host '========================================'
-                      Write-Host "Task ID : $env:ATX_EXPORT_TASK_ID"
-                      Write-Host "Name : $($response.name)"
-                      Write-Host 'Done : true'
-                      Write-Host '========================================'
-
+                      Write-Host "Task ID: $env:ATX_EXPORT_TASK_ID"
+                      Write-Host "Name: $($response.name)"
+                      Write-Host 'Done: true'
                       exit 0
                   }
-
+ 
                   if ($doneText -eq 'false') {
-                      if ($response.progressinfo) {
-                          Write-Host "ATX export still running. Progress=$($response.progressinfo)"
-                      }
-                      else {
-                          Write-Host 'ATX export still running. Done=false'
-                      }
-
+                      Write-Host 'ATX export still running.'
                       Start-Sleep -Seconds 5
                       continue
                   }
-
-                  throw (
-                      'ATX status contains invalid done value. ' +
-                      "Value=[$doneText]. Response=$responseJson"
-                  )
+ 
+                  throw "Invalid ATX done value: [$doneText]"
               }
-
+ 
               $state = ''
-
+ 
               if ($response -is [string]) {
-                  $state = "$response".Trim().ToUpperInvariant()
+                  $state = $response.Trim().ToUpperInvariant()
               }
               elseif ($response.state) {
                   $state = "$($response.state)".Trim().ToUpperInvariant()
@@ -1458,25 +1462,25 @@ jobs:
               elseif ($response.status) {
                   $state = "$($response.status)".Trim().ToUpperInvariant()
               }
-
+ 
               if ($state -in $successStates) {
                   Write-Host "ATX export complete. State=$state"
                   exit 0
               }
-
+ 
               if ($state -in $failureStates) {
-                  throw "ATX export failed. State=$state. Response=$responseJson"
+                  throw "ATX export failed. State=$state"
               }
-
+ 
               if ($state) {
                   Write-Host "ATX export still running. State=$state"
                   Start-Sleep -Seconds 5
                   continue
               }
-
+ 
               throw "Unable to determine ATX export state. Response=$responseJson"
           }
-
+ 
           throw 'ATX export polling exceeded 30 minutes.'
 
       # ============================================================
