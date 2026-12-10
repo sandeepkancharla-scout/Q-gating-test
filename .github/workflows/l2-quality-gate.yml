@@ -12,10 +12,8 @@ env:
   ONECX_URL: https://testguide-ssp.onecx.vwgroup.com
   ONECX_PROJECT_ID: ${{ vars.ONECX_PROJECT_ID }}
   TESTGUIDE_WORKSPACE: C:\HIL\Testing\eeint-Test-Automation
-
   JFROG_URL: https://artifactory.sctmtrs.xyz/artifactory
   JFROG_REPOSITORY: eeint-report-files
-
   JIRA_BASE_URL: https://scoutmotors.atlassian.net
 
 jobs:
@@ -111,7 +109,6 @@ jobs:
           }
 
           $jiraKey = Clean-Value $env:JIRA_KEY_RAW
-
           $categoryInput = Clean-Value $env:CATEGORY_RAW
 
           $cwRelease = (
@@ -129,11 +126,8 @@ jobs:
           ).ToUpperInvariant()
 
           $flashArchiveLocation = Clean-Path $env:FLASH_ARCHIVE_RAW
-
           $ralFileLocation = Clean-Path $env:RAL_FILE_RAW
-
           $gitSubmodule = Clean-Value $env:GIT_SUBMODULE_RAW
-
           $testCases = Clean-Value $env:TEST_CASES_RAW
 
           Write-Host ''
@@ -207,7 +201,7 @@ jobs:
               }
           }
 
-          # FIX 1: VALID POWERSHELL STRING VALIDATION
+          # FIX: CORRECT POWERSHELL STRING VALIDATION
 
           if (
               ($categoryInput -eq 'Network_Test') -and
@@ -1219,7 +1213,7 @@ jobs:
 
                   if ($null -ne $selectedWrapper) {
 
-                      # FIX 2: SAVE THE MATCHED REPORT OBJECT
+                      # FIX: CORRECT REPORT ASSIGNMENT
                       $selectedReport = $selectedWrapper.Report
 
                       Write-Host (
@@ -1364,7 +1358,7 @@ jobs:
 
           $headers = @{
               'TestGuide-AuthKey' = $env:ONECX_AUTH_KEY
-              Accept = 'application/json'
+              Accept = 'on/json'
           }
 
           $statusUrl = (
@@ -1726,7 +1720,7 @@ jobs:
                   --silent `
                   --show-error `
                   --request PUT `
-         --user "$($env:JFROG_USER):$($env:JFROG_TOKEN)" `
+                  --user "$($env:JFROG_USER):$($env:JFROG_TOKEN)" `
                   --header 'Content-Type: application/zip' `
                   --upload-file "$($file.FullName)" `
                   "$uploadUrl"
