@@ -207,25 +207,25 @@ jobs:
               }
           }
 
-          # FIX 1: Correct PowerShell string validation
+          # FIX 1: VALID POWERSHELL STRING VALIDATION
 
           if (
-              $categoryInput -eq 'Network_Test' -and
-              :IsNullOrWhiteSpace($ecuProtocol)
+              ($categoryInput -eq 'Network_Test') -and
+              ([string]::IsNullOrWhiteSpace($ecuProtocol))
           ) {
               throw 'Network_Test requires ecu_communication_protocol. Check Jira Automation smart value and webhook.'
           }
 
           if (
-              $categoryInput -eq 'Diagnostic_Test' -and
-              -not $ralFileLocation
+              ($categoryInput -eq 'Diagnostic_Test') -and
+              (-not $ralFileLocation)
           ) {
               throw 'Diagnostic_Test requires ral_file_location.'
           }
 
           if (
-              $categoryInput -eq 'Bootloader_Compliance_Test' -and
-              -not $flashArchiveLocation
+              ($categoryInput -eq 'Bootloader_Compliance_Test') -and
+              (-not $flashArchiveLocation)
           ) {
               throw 'Bootloader_Compliance_Test requires flash_archive_location.'
           }
@@ -1138,8 +1138,8 @@ jobs:
                           $reportPlan = "$($_.testPlanName)".Trim()
 
                           (
-                              $reportStatus -eq 'COMPLETE' -and
-                              $reportPlan -eq $env:TEST_PLAN_NAME
+                              ($reportStatus -eq 'COMPLETE') -and
+                              ($reportPlan -eq $env:TEST_PLAN_NAME)
                           )
                       }
               )
@@ -1219,7 +1219,7 @@ jobs:
 
                   if ($null -ne $selectedWrapper) {
 
-                      # FIX 2: Correct report assignment
+                      # FIX 2: SAVE THE MATCHED REPORT OBJECT
                       $selectedReport = $selectedWrapper.Report
 
                       Write-Host (
@@ -1726,7 +1726,7 @@ jobs:
                   --silent `
                   --show-error `
                   --request PUT `
-                  --user "$($env:JFROG_USER):$($env:JFROG_TOKEN)" `
+         --user "$($env:JFROG_USER):$($env:JFROG_TOKEN)" `
                   --header 'Content-Type: application/zip' `
                   --upload-file "$($file.FullName)" `
                   "$uploadUrl"
