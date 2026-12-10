@@ -207,9 +207,11 @@ jobs:
               }
           }
 
+          # FIX 1: Correct PowerShell string validation
+
           if (
               $categoryInput -eq 'Network_Test' -and
-              [string]::IsNullOrWhiteSpace($ecuProtocol)
+              :IsNullOrWhiteSpace($ecuProtocol)
           ) {
               throw 'Network_Test requires ecu_communication_protocol. Check Jira Automation smart value and webhook.'
           }
@@ -942,7 +944,6 @@ jobs:
 
       # ============================================================
       # 7. FIND TESTGUIDE REPORT
-      # FIXED: SELECTED REPORT ASSIGNMENT
       # ============================================================
 
       - name: Find TestGuide report
@@ -1004,8 +1005,6 @@ jobs:
                   "Error=[$($_.Exception.Message)]"
               )
           }
-
-          # Search the full Charlotte local calendar day.
 
           $easternTimeZone = [System.TimeZoneInfo]::FindSystemTimeZoneById(
               'Eastern Standard Time'
@@ -1220,7 +1219,7 @@ jobs:
 
                   if ($null -ne $selectedWrapper) {
 
-                      # FIX: Assign the actual report object.
+                      # FIX 2: Correct report assignment
                       $selectedReport = $selectedWrapper.Report
 
                       Write-Host (
@@ -1713,7 +1712,7 @@ jobs:
           $encodedFileName = [System.Uri]::EscapeDataString($file.Name)
 
           $uploadUrl = (
-        $env:JFROG_URL.TrimEnd('/'))/" +
+              "$($env:JFROG_URL.TrimEnd('/'))/" +
               "$env:JFROG_REPOSITORY/" +
               "$encodedTarget/" +
               "$encodedFileName"
