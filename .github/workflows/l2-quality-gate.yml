@@ -104,29 +104,14 @@ jobs:
           }
 
           $jiraKey = Clean-Value $env:JIRA_KEY_RAW
-
           $categoryInput = Clean-Value $env:CATEGORY_RAW
-
-          $cwRelease = (
-              Clean-Value $env:CW_RELEASE_RAW
-          ).ToUpperInvariant()
-
-          $testBench = (
-              Clean-Value $env:TEST_BENCH_RAW
-          ).ToLowerInvariant()
-
+          $cwRelease = (Clean-Value $env:CW_RELEASE_RAW).ToUpperInvariant()
+          $testBench = (Clean-Value $env:TEST_BENCH_RAW).ToLowerInvariant()
           $targetEcu = Clean-Value $env:TARGET_ECU_RAW
-
-          $ecuProtocol = (
-              Clean-Value $env:ECU_PROTOCOL_RAW
-          ).ToUpperInvariant()
-
+          $ecuProtocol = (Clean-Value $env:ECU_PROTOCOL_RAW).ToUpperInvariant()
           $flashArchiveLocation = Clean-Path $env:FLASH_ARCHIVE_RAW
-
           $ralFileLocation = Clean-Path $env:RAL_FILE_RAW
-
           $gitSubmodule = Clean-Value $env:GIT_SUBMODULE_RAW
-
           $testCases = Clean-Value $env:TEST_CASES_RAW
 
           Write-Host ''
@@ -417,7 +402,10 @@ jobs:
 
           foreach ($item in $values.GetEnumerator()) {
               "$($item.Key)=$($item.Value)" |
-                  Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+                  Out-File `
+                      -FilePath $env:GITHUB_ENV `
+                      -Append `
+                      -Encoding utf8
           }
 
           Write-Host ''
@@ -579,7 +567,7 @@ jobs:
               Set-Content -LiteralPath $playbookFile -Encoding utf8
 
           "PLAYBOOK_FILE=$playbookFile" |
-              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+              Out-File -FilePathHUB_ENV -Append -Encoding utf8
 
           Write-Host "Playbook file: $playbookFile"
 
@@ -828,15 +816,6 @@ jobs:
           $attempt = 0
           $notFoundCount = 0
 
-          Write-Host ''
-          Write-Host '========================================'
-          Write-Host 'EXECUTION TASK POLLING'
-          Write-Host '========================================'
-          Write-Host "Project ID: $env:ONECX_PROJECT_ID"
-          Write-Host "Playbook ID: $env:TESTGUIDE_PLAYBOOK_ID"
-          Write-Host "Task ID: $env:TESTGUIDE_TASK_ID"
-          Write-Host '========================================'
-
           while ((Get-Date) -lt $deadline) {
               $attempt++
 
@@ -944,6 +923,7 @@ jobs:
 
       # ============================================================
       # 7. FIND TESTGUIDE REPORT
+      # SELECT LATEST MATCHING COMPLETE REPORT
       # ============================================================
 
       - name: Find TestGuide report
@@ -974,23 +954,22 @@ jobs:
 
           $culture = [System.Globalization.CultureInfo]::InvariantCulture
 
-          # TestGuide task dates are UTC.
-          # Values without timezone information are treated as UTC.
-
           function Convert-ToUtcDate {
               param(
                   [Parameter(Mandatory = $true)]
                   [string]$Value
               )
 
-              $parsedDate = [System.DateTime]::Parse(
-                  $Value,
-                  [System.Globalization.CultureInfo]::InvariantCulture,
+              $styles = (
                   [System.Globalization.DateTimeStyles]::AssumeUniversal -bor
                   [System.Globalization.DateTimeStyles]::AdjustToUniversal
               )
 
-              return $parsedDate
+              return [System.DateTime]::Parse(
+                  $Value,
+                  [System.Globalization.CultureInfo]::InvariantCulture,
+                  $styles
+              )
           }
 
           $executionStart = Convert-ToUtcDate $env:TASK_START_DATE
@@ -1000,7 +979,7 @@ jobs:
               throw 'TASK_END_DATE is earlier than TASK_START_DATE.'
           }
 
-          # Report creation may occur after test execution.
+          # Search 5 minutes before start and 15 minutes after end.
           $windowStart = $executionStart.AddMinutes(-5)
           $windowEnd = $executionEnd.AddMinutes(15)
 
@@ -1122,17 +1101,58 @@ jobs:
 
               Write-Host "Matching Reports: $($matchingReports.Count)"
 
-              if ($matchingReports.Count -eq 1) {
-                  $selectedReport = $matchingReports[0]
-                  break
-              }
+              # ----------------------------------------------------
+              # SELECT LATEST MATCHING REPORT BY UPLOAD DATE
+              # ----------------------------------------------------
 
-              if ($matchingReports.Count -gt 1) {
-                  throw (
-                      "Multiple COMPLETE reports match test plan " +
-                      "[$env:TEST_PLAN_NAME] within the execution window. " +
-                      "Cannot safely identify the correct report."
+              if ($matchingReports.Count -gt 0) {
+
+                  $rankedReports = @(
+                      foreach ($report in $matchingReports) {
+
+                          $uploadDate = [System.DateTime]::MinValue
+
+                          if ($report.uploadDate) {
+                              try {
+                                  $uploadDate = Convert-ToUtcDate `
+                                      -Value "$($report.uploadDate)"
+                              }
+                              catch {
+                                  Write-Host (
+                                      "Unable to parse uploadDate for " +
+                                      "report [$($report.reportId)]: " +
+                                      "$($_.Exception.Message)"
+                                  )
+                              }
+                          }
+
+                          [PSCustomObject]@{
+                              Report = $report
+                              UploadDate = $uploadDate
+                          }
+                      }
                   )
+
+                  $selectedWrapper = $rankedReports |
+                      Sort-Object -Property @{
+                          Expression = 'UploadDate'
+                          Descending = $true
+                      } |
+                      Select-Object -First 1
+
+                  $selectedReport = $selectedWrapper.Report
+
+                  Write-Host ''
+                  Write-Host '========================================'
+                  Write-Host 'LATEST MATCHING REPORT SELECTED'
+                  Write-Host '========================================'
+                  Write-Host "Report ID: $($selectedReport.reportId)"
+                  Write-Host "Test Plan: $($selectedReport.testPlanName)"
+                  Write-Host "Execution Date: $($selectedReport.executionDate)"
+                  Write-Host "Upload Date: $($selectedReport.uploadDate)"
+                  Write-Host '========================================'
+
+                  break
               }
 
               if ($attempt -lt 20) {
@@ -1340,7 +1360,7 @@ jobs:
               }
 
               if ($state -in $successStates) {
-                  Write-Host "ATX export  State=$state"
+                  Write-Host "ATX export complete. State=$state"
                   exit 0
               }
 
