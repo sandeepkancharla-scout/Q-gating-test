@@ -567,7 +567,7 @@ jobs:
               Set-Content -LiteralPath $playbookFile -Encoding utf8
 
           "PLAYBOOK_FILE=$playbookFile" |
-              Out-File -FilePathHUB_ENV -Append -Encoding utf8
+              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
           Write-Host "Playbook file: $playbookFile"
 
