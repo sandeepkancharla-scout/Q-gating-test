@@ -12,8 +12,10 @@ env:
   ONECX_URL: https://testguide-ssp.onecx.vwgroup.com
   ONECX_PROJECT_ID: ${{ vars.ONECX_PROJECT_ID }}
   TESTGUIDE_WORKSPACE: C:\HIL\Testing\eeint-Test-Automation
+
   JFROG_URL: https://artifactory.sctmtrs.xyz/artifactory
   JFROG_REPOSITORY: eeint-report-files
+
   JIRA_BASE_URL: https://scoutmotors.atlassian.net
 
 jobs:
@@ -57,13 +59,20 @@ jobs:
 
           function Clean-Value {
               param($Value)
-              if ($null -eq $Value) { return '' }
+
+              if ($null -eq $Value) {
+                  return ''
+              }
+
               return ("$Value" -replace '[\r\n]+', ' ').Trim()
           }
 
           function Clean-Path {
               param($Value)
-              if ($null -eq $Value) { return '' }
+
+              if ($null -eq $Value) {
+                  return ''
+              }
 
               $result = ("$Value" -replace '[\r\n]+', '').Trim()
 
@@ -95,14 +104,29 @@ jobs:
           }
 
           $jiraKey = Clean-Value $env:JIRA_KEY_RAW
+
           $categoryInput = Clean-Value $env:CATEGORY_RAW
-          $cwRelease = (Clean-Value $env:CW_RELEASE_RAW).ToUpperInvariant()
-          $testBench = (Clean-Value $env:TEST_BENCH_RAW).ToLowerInvariant()
+
+          $cwRelease = (
+              Clean-Value $env:CW_RELEASE_RAW
+          ).ToUpperInvariant()
+
+          $testBench = (
+              Clean-Value $env:TEST_BENCH_RAW
+          ).ToLowerInvariant()
+
           $targetEcu = Clean-Value $env:TARGET_ECU_RAW
-          $ecuProtocol = (Clean-Value $env:ECU_PROTOCOL_RAW).ToUpperInvariant()
+
+          $ecuProtocol = (
+              Clean-Value $env:ECU_PROTOCOL_RAW
+          ).ToUpperInvariant()
+
           $flashArchiveLocation = Clean-Path $env:FLASH_ARCHIVE_RAW
+
           $ralFileLocation = Clean-Path $env:RAL_FILE_RAW
+
           $gitSubmodule = Clean-Value $env:GIT_SUBMODULE_RAW
+
           $testCases = Clean-Value $env:TEST_CASES_RAW
 
           Write-Host ''
@@ -240,6 +264,7 @@ jobs:
 
               'Network_Test' {
                   $category = 'network-testing'
+                  $testPlanName = 'NetworkTest'
                   $playbookBaseName = 'L2-network-testing'
 
                   $protocol = $env:ECU_COMMUNICATION_PROTOCOL
@@ -262,7 +287,7 @@ jobs:
                       }
 
                       default {
-                          throw "Unsupported ECU Communication Protocol: [$protocol]"
+                          throw "Unsupported ECU Communication Protocol [$protocol]."
                       }
                   }
 
@@ -270,51 +295,27 @@ jobs:
                       "Packages\L2-Quality-Gate\ProjectGenerator\" +
                       "Network-Test\$protocolFolder\NetworkTest.prj"
                   )
-
-                  $testPlanName = (
-                      "NetworkTest_" +
-                      "$protocolFolder" + "_" +
-                      "$env:TARGET_ECU" + "_" +
-                      "$env:JIRA_KEY" + "_" +
-                      "$runTimestamp"
-                  )
-
-                  Write-Host "ECU Protocol: $protocol"
-                  Write-Host "Selected Project: $projectRelativePath"
-                  Write-Host "Expected Test Plan: $testPlanName"
               }
 
               'Diagnostic_Test' {
                   $category = 'diagnostic-testing'
+                  $testPlanName = 'DiagnosticTest'
                   $playbookBaseName = 'L2-Diagnostic-testing'
 
                   $projectRelativePath = (
                       'Packages\L2-Quality-Gate\ProjectGenerator\' +
                       'Diagnostic-Test\DiagnosticTest.prj'
                   )
-
-                  $testPlanName = (
-                      "DiagnosticTest_" +
-                      "$env:TARGET_ECU" + "_" +
-                      "$env:JIRA_KEY" + "_" +
-                      "$runTimestamp"
-                  )
               }
 
               'Bootloader_Compliance_Test' {
                   $category = 'bootloader-compliance'
+                  $testPlanName = 'BootloaderComplianceTest'
                   $playbookBaseName = 'L2-Bootloader-testing'
 
                   $projectRelativePath = (
                       'Packages\L2-Quality-Gate\ProjectGenerator\' +
                       'Bootloader-Compliance-Test\BootloaderComplianceTest.prj'
-                  )
-
-                  $testPlanName = (
-                      "BootloaderComplianceTest_" +
-                      "$env:TARGET_ECU" + "_" +
-                      "$env:JIRA_KEY" + "_" +
-                      "$runTimestamp"
                   )
               }
 
@@ -367,11 +368,11 @@ jobs:
 
           $fullProjectPath = Join-Path $workspace $projectRelativePath
 
-          # Network Test project validation is delegated to TestGuide.
+          # Network projects are resolved by the TestGuide workspace.
           # Diagnostic and Bootloader retain their local project checks.
 
           if ($env:CATEGORY_INPUT -eq 'Network_Test') {
-              Write-Host "Network project path delegated to TestGuide: [$projectRelativePath]"
+              Write-Host "Network project delegated to TestGuide: [$projectRelativePath]"
           }
           elseif (-not (Test-Path -LiteralPath $fullProjectPath -PathType Leaf)) {
               throw "Project does not exist: [$fullProjectPath]"
@@ -416,10 +417,7 @@ jobs:
 
           foreach ($item in $values.GetEnumerator()) {
               "$($item.Key)=$($item.Value)" |
-                  Out-File `
-                      -FilePath $env:GITHUB_ENV `
-                      -Append `
-                      -Encoding utf8
+                  Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           }
 
           Write-Host ''
@@ -584,7 +582,6 @@ jobs:
               Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
           Write-Host "Playbook file: $playbookFile"
-          Write-Host "ECU Communication Protocol: $env:ECU_COMMUNICATION_PROTOCOL"
 
       # ============================================================
       # 4. CREATE PLAYBOOK
@@ -962,6 +959,10 @@ jobs:
               throw 'TASK_START_DATE is missing.'
           }
 
+          if (-not $env:TASK_END_DATE) {
+              throw 'TASK_END_DATE is missing.'
+          }
+
           if (-not $env:TEST_PLAN_NAME) {
               throw 'TEST_PLAN_NAME is missing.'
           }
@@ -971,38 +972,47 @@ jobs:
               Accept = 'application/json'
           }
 
-          $executionStartOffset = [System.DateTimeOffset]::Parse(
-              $env:TASK_START_DATE,
-              [System.Globalization.CultureInfo]::InvariantCulture,
-              [System.Globalization.DateTimeStyles]::AllowWhiteSpaces
+          $culture = [System.Globalization.CultureInfo]::InvariantCulture
+
+          # TestGuide task dates are UTC.
+          # Values without timezone information are treated as UTC.
+
+          function Convert-ToUtcDate {
+              param(
+                  [Parameter(Mandatory = $true)]
+                  [string]$Value
+              )
+
+              $parsedDate = [System.DateTime]::Parse(
+                  $Value,
+                  [System.Globalization.CultureInfo]::InvariantCulture,
+                  [System.Globalization.DateTimeStyles]::AssumeUniversal -bor
+                  [System.Globalization.DateTimeStyles]::AdjustToUniversal
+              )
+
+              return $parsedDate
+          }
+
+          $executionStart = Convert-ToUtcDate $env:TASK_START_DATE
+          $executionEnd = Convert-ToUtcDate $env:TASK_END_DATE
+
+          if ($executionEnd -lt $executionStart) {
+              throw 'TASK_END_DATE is earlier than TASK_START_DATE.'
+          }
+
+          # Report creation may occur after test execution.
+          $windowStart = $executionStart.AddMinutes(-5)
+          $windowEnd = $executionEnd.AddMinutes(15)
+
+          $historyStart = $windowStart.ToString(
+              'yyyy-MM-ddTHH:mm:ssZ',
+              $culture
           )
 
-          $executionStart = $executionStartOffset.UtcDateTime
-
-          $easternTimeZone = [System.TimeZoneInfo]::FindSystemTimeZoneById(
-              'Eastern Standard Time'
+          $historyEnd = $windowEnd.ToString(
+              'yyyy-MM-ddTHH:mm:ssZ',
+              $culture
           )
-
-          $executionLocal = [System.TimeZoneInfo]::ConvertTimeFromUtc(
-              $executionStart,
-              $easternTimeZone
-          )
-
-          $localDayStart = $executionLocal.Date
-          $localDayEnd = $localDayStart.AddDays(1).AddSeconds(-1)
-
-          $dayStart = [System.TimeZoneInfo]::ConvertTimeToUtc(
-              $localDayStart,
-              $easternTimeZone
-          )
-
-          $dayEnd = [System.TimeZoneInfo]::ConvertTimeToUtc(
-              $localDayEnd,
-              $easternTimeZone
-          )
-
-          $historyStart = $dayStart.ToString('yyyy-MM-ddTHH:mm:ssZ')
-          $historyEnd = $dayEnd.ToString('yyyy-MM-ddTHH:mm:ssZ')
 
           $encodedStart = [System.Uri]::EscapeDataString($historyStart)
           $encodedEnd = [System.Uri]::EscapeDataString($historyEnd)
@@ -1018,11 +1028,15 @@ jobs:
 
           Write-Host ''
           Write-Host '========================================'
-          Write-Host 'EXACT REPORT LOOKUP'
+          Write-Host 'REPORT HISTORY LOOKUP'
           Write-Host '========================================'
           Write-Host "Category: $env:CATEGORY_INPUT"
           Write-Host "Expected Test Plan: [$env:TEST_PLAN_NAME]"
           Write-Host "Execution Task ID: $env:TESTGUIDE_TASK_ID"
+          Write-Host "Execution Start UTC: $executionStart"
+          Write-Host "Execution End UTC: $executionEnd"
+          Write-Host "History Start UTC: $historyStart"
+          Write-Host "History End UTC: $historyEnd"
           Write-Host '========================================'
 
           $selectedReport = $null
@@ -1038,13 +1052,19 @@ jobs:
               if ($null -eq $historyResponse) {
                   $allReports = @()
               }
-              elseif ($null -ne $historyResponse.PSObject.Properties['content']) {
+              elseif (
+                  $null -ne $historyResponse.PSObject.Properties['content']
+              ) {
                   $allReports = @($historyResponse.content)
               }
-              elseif ($null -ne $historyResponse.PSObject.Properties['reports']) {
+              elseif (
+                  $null -ne $historyResponse.PSObject.Properties['reports']
+              ) {
                   $allReports = @($historyResponse.reports)
               }
-              elseif ($null -ne $historyResponse.PSObject.Properties['data']) {
+              elseif (
+                  $null -ne $historyResponse.PSObject.Properties['data']
+              ) {
                   $allReports = @($historyResponse.data)
               }
               else {
@@ -1053,7 +1073,7 @@ jobs:
 
               Write-Host ''
               Write-Host '========================================'
-              Write-Host 'FULL REPORT HISTORY RESPONSE'
+              Write-Host "FULL REPORT HISTORY RESPONSE - ATTEMPT $attempt"
               Write-Host '========================================'
 
               $allReports |
@@ -1063,83 +1083,91 @@ jobs:
               Write-Host '========================================'
 
               $matchingReports = @(
-                  $allReports |
-                      Where-Object {
-                          $reportStatus = "$($_.status)".Trim().ToUpperInvariant()
-                          $reportPlan = "$($_.testPlanName)".Trim()
+                  foreach ($report in $allReports) {
 
-                          (
-                              $reportStatus -eq 'COMPLETE' -and
-                              $reportPlan -ceq $env:TEST_PLAN_NAME
-                          )
+                      $reportStatus = "$($report.status)".Trim().ToUpperInvariant()
+                      $reportPlan = "$($report.testPlanName)".Trim()
+
+                      if ($reportStatus -ne 'COMPLETE') {
+                          continue
                       }
+
+                      if ($reportPlan -cne $env:TEST_PLAN_NAME) {
+                          continue
+                      }
+
+                      if (-not $report.executionDate) {
+                          continue
+                      }
+
+                      try {
+                          $reportDate = Convert-ToUtcDate `
+                              -Value "$($report.executionDate)"
+                      }
+                      catch {
+                          Write-Host "Unable to parse report executionDate: $($_.Exception.Message)"
+                          continue
+                      }
+
+                      if (
+                          $reportDate -lt $windowStart -or
+                          $reportDate -gt $windowEnd
+                      ) {
+                          continue
+                      }
+
+                      $report
+                  }
               )
 
-              Write-Host "Attempt=$attempt Matching=$($matchingReports.Count)"
+              Write-Host "Matching Reports: $($matchingReports.Count)"
 
-              if ($matchingReports.Count -gt 0) {
-                  $rankedReports = foreach ($report in $matchingReports) {
-                      $differenceSeconds = [System.Double]::MaxValue
+              if ($matchingReports.Count -eq 1) {
+                  $selectedReport = $matchingReports[0]
+                  break
+              }
 
-                      if ($report.executionDate) {
-                          try {
-                              $reportExecutionOffset = [System.DateTimeOffset]::Parse(
-                                  "$($report.executionDate)",
-                                  [System.Globalization.CultureInfo]::InvariantCulture,
-                                  [System.Globalization.DateTimeStyles]::AllowWhiteSpaces
-                              )
-
-                              $differenceSeconds = [System.Math]::Abs(
-                                  ($reportExecutionOffset.UtcDateTime - $executionStart).TotalSeconds
-                              )
-                          }
-                          catch {
-                              Write-Host "Could not parse executionDate: $($_.Exception.Message)"
-                          }
-                      }
-
-                      [PSCustomObject]@{
-                          Report = $report
-                          Difference = $differenceSeconds
-                      }
-                  }
-
-                  $selectedWrapper = $rankedReports |
-                      Sort-Object Difference |
-                      Select-Object -First 1
-
-                  if ($null -ne $selectedWrapper) {
-                      $selectedReport = $selectedWrapper.Report
-                      break
-                  }
+              if ($matchingReports.Count -gt 1) {
+                  throw (
+                      "Multiple COMPLETE reports match test plan " +
+                      "[$env:TEST_PLAN_NAME] within the execution window. " +
+                      "Cannot safely identify the correct report."
+                  )
               }
 
               if ($attempt -lt 20) {
+                  Write-Host 'Matching report not available yet. Waiting 15 seconds...'
                   Start-Sleep -Seconds 15
               }
           }
 
           if ($null -eq $selectedReport) {
-              throw "No COMPLETE report found with exact test-plan name [$env:TEST_PLAN_NAME]."
+              throw (
+                  "No COMPLETE report found for [$env:TEST_PLAN_NAME] " +
+                  "within the execution time window."
+              )
           }
 
-          $reportId = ([string]$selectedReport.reportId).Trim()
+          $reportId = "$($selectedReport.reportId)".Trim()
 
           if (-not $reportId) {
               throw 'Selected report contains no reportId.'
           }
 
           "TESTGUIDE_REPORT_ID=$reportId" |
-              Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+              Out-File `
+                  -FilePath $env:GITHUB_ENV `
+                  -Append `
+                  -Encoding utf8
 
           Write-Host ''
           Write-Host '========================================'
-          Write-Host 'EXACT REPORT FOUND'
+          Write-Host 'REPORT FOUND'
           Write-Host '========================================'
           Write-Host "Report ID: $reportId"
-          Write-Host "Expected Name: $env:TEST_PLAN_NAME"
-          Write-Host "Actual Name: $($selectedReport.testPlanName)"
-          Write-Host "Status: $($selectedReport.status)"
+          Write-Host "Test Plan: $($selectedReport.testPlanName)"
+          Write-Host "Execution Date: $($selectedReport.executionDate)"
+          Write-Host "Upload Date: $($selectedReport.uploadDate)"
           Write-Host '========================================'
 
       # ============================================================
@@ -1200,6 +1228,7 @@ jobs:
           }
 
           if (-not $exportTaskId) {
+              Write-Host ($response | ConvertTo-Json -Depth 20)
               throw 'ATX export response contains no task ID.'
           }
 
@@ -1311,7 +1340,7 @@ jobs:
               }
 
               if ($state -in $successStates) {
-                  Write-Host "ATX export complete. State=$state"
+                  Write-Host "ATX export  State=$state"
                   exit 0
               }
 
@@ -1330,8 +1359,10 @@ jobs:
           throw 'ATX export polling exceeded 30 minutes.'
 
       # ============================================================
-      # 10. DOWNLOAD ATX ZIP
-      # ======================================================     - name: Download ATX ZIP to runner
+      # 10. DOWNLOAD ATX ZIP TO WINDOWS RUNNER
+      # ============================================================
+
+      - name: Download ATX ZIP to runner
         shell: pwsh
 
         env:
@@ -1379,6 +1410,9 @@ jobs:
           )
 
           $zipFilePath = Join-Path $env:ATX_DIRECTORY $zipFileName
+
+          Write-Host "Download URL: $downloadUrl"
+          Write-Host "Runner path: $zipFilePath"
 
           Invoke-WebRequest `
               -Method Get `
