@@ -12,10 +12,8 @@ env:
   ONECX_URL: https://testguide-ssp.onecx.vwgroup.com
   ONECX_PROJECT_ID: ${{ vars.ONECX_PROJECT_ID }}
   TESTGUIDE_WORKSPACE: C:\HIL\Testing\eeint-Test-Automation
-
   JFROG_URL: https://artifactory.sctmtrs.xyz/artifactory
   JFROG_REPOSITORY: eeint-report-files
-
   JIRA_BASE_URL: https://scoutmotors.atlassian.net
 
 jobs:
@@ -59,20 +57,13 @@ jobs:
 
           function Clean-Value {
               param($Value)
-
-              if ($null -eq $Value) {
-                  return ''
-              }
-
+              if ($null -eq $Value) { return '' }
               return ("$Value" -replace '[\r\n]+', ' ').Trim()
           }
 
           function Clean-Path {
               param($Value)
-
-              if ($null -eq $Value) {
-                  return ''
-              }
+              if ($null -eq $Value) { return '' }
 
               $result = ("$Value" -replace '[\r\n]+', '').Trim()
 
@@ -122,11 +113,25 @@ jobs:
           Write-Host "Parsed ECU Protocol: [$ecuProtocol]"
           Write-Host '========================================'
 
-          if (-not $jiraKey) { throw 'jira_key is missing.' }
-          if (-not $categoryInput) { throw 'category is missing.' }
-          if (-not $cwRelease) { throw 'cw_release is missing.' }
-          if (-not $testBench) { throw 'test_bench is missing.' }
-          if (-not $targetEcu) { throw 'target_ecu is missing.' }
+          if (-not $jiraKey) {
+              throw 'jira_key is missing.'
+          }
+
+          if (-not $categoryInput) {
+              throw 'category is missing.'
+          }
+
+          if (-not $cwRelease) {
+              throw 'cw_release is missing.'
+          }
+
+          if (-not $testBench) {
+              throw 'test_bench is missing.'
+          }
+
+          if (-not $targetEcu) {
+              throw 'target_ecu is missing.'
+          }
 
           if ($cwRelease -notmatch '^CW[0-9]{2}$') {
               throw "Invalid CW release [$cwRelease]. Expected CW45 format."
@@ -146,13 +151,26 @@ jobs:
           }
 
           switch ($categoryInput.ToLowerInvariant()) {
-              'network_test' { $categoryInput = 'Network_Test' }
-              'network_testing' { $categoryInput = 'Network_Test' }
-              'diagnostic_test' { $categoryInput = 'Diagnostic_Test' }
-              'diagnostic_testing' { $categoryInput = 'Diagnostic_Test' }
+              'network_test' {
+                  $categoryInput = 'Network_Test'
+              }
+
+              'network_testing' {
+                  $categoryInput = 'Network_Test'
+              }
+
+              'diagnostic_test' {
+                  $categoryInput = 'Diagnostic_Test'
+              }
+
+              'diagnostic_testing' {
+                  $categoryInput = 'Diagnostic_Test'
+              }
+
               'bootloader_compliance_test' {
                   $categoryInput = 'Bootloader_Compliance_Test'
               }
+
               default {
                   throw "Unsupported Jira category [$categoryInput]."
               }
@@ -230,15 +248,19 @@ jobs:
                       'CAN' {
                           $protocolFolder = 'CAN'
                       }
+
                       'LIN' {
                           $protocolFolder = 'LIN'
                       }
+
                       'ETHERNET' {
                           $protocolFolder = 'Ethernet'
                       }
+
                       'FLEXRAY' {
                           $protocolFolder = 'Flexray'
                       }
+
                       default {
                           throw "Unsupported ECU Communication Protocol: [$protocol]"
                       }
@@ -264,16 +286,36 @@ jobs:
 
               'Diagnostic_Test' {
                   $category = 'diagnostic-testing'
-                  $testPlanName = 'DiagnosticTest'
                   $playbookBaseName = 'L2-Diagnostic-testing'
-                  $projectRelativePath = 'Packages\L2-Quality-Gate\ProjectGenerator\Diagnostic-Test\DiagnosticTest.prj'
+
+                  $projectRelativePath = (
+                      'Packages\L2-Quality-Gate\ProjectGenerator\' +
+                      'Diagnostic-Test\DiagnosticTest.prj'
+                  )
+
+                  $testPlanName = (
+                      "DiagnosticTest_" +
+                      "$env:TARGET_ECU" + "_" +
+                      "$env:JIRA_KEY" + "_" +
+                      "$runTimestamp"
+                  )
               }
 
               'Bootloader_Compliance_Test' {
                   $category = 'bootloader-compliance'
-                  $testPlanName = 'BootloaderComplianceTest'
                   $playbookBaseName = 'L2-Bootloader-testing'
-                  $projectRelativePath = 'Packages\L2-Quality-Gate\ProjectGenerator\Bootloader-Compliance-Test\BootloaderComplianceTest.prj'
+
+                  $projectRelativePath = (
+                      'Packages\L2-Quality-Gate\ProjectGenerator\' +
+                      'Bootloader-Compliance-Test\BootloaderComplianceTest.prj'
+                  )
+
+                  $testPlanName = (
+                      "BootloaderComplianceTest_" +
+                      "$env:TARGET_ECU" + "_" +
+                      "$env:JIRA_KEY" + "_" +
+                      "$runTimestamp"
+                  )
               }
 
               default {
@@ -286,26 +328,32 @@ jobs:
                   $resource = 'syshil1-labtest1'
                   $configurationFolder = 'SYSHIL2'
               }
+
               'syshil2' {
                   $resource = 'syshil2-labtest2'
                   $configurationFolder = 'SYSHIL2'
               }
+
               'info1' {
                   $resource = 'subsysinfo1-infotest1'
                   $configurationFolder = 'SUBSYS2'
               }
+
               'info2' {
                   $resource = 'subsysinfo2-infotest2'
                   $configurationFolder = 'SUBSYS2'
               }
+
               'subsys1' {
                   $resource = 'subsysinfo1-infotest1'
                   $configurationFolder = 'SUBSYS2'
               }
+
               'subsys2' {
                   $resource = 'subsysinfo2-infotest2'
                   $configurationFolder = 'SUBSYS2'
               }
+
               default {
                   throw "Unsupported test bench [$env:TEST_BENCH]."
               }
@@ -1253,7 +1301,7 @@ jobs:
               $state = ''
 
               if ($response -is [string]) {
-                  "$response".Trim().ToUpperInvariant()
+                  $state = "$response".Trim().ToUpperInvariant()
               }
               elseif ($response.state) {
                   $state = "$($response.state)".Trim().ToUpperInvariant()
@@ -1283,9 +1331,7 @@ jobs:
 
       # ============================================================
       # 10. DOWNLOAD ATX ZIP
-      # ============================================================
-
-      - name: Download ATX ZIP to runner
+      # ======================================================     - name: Download ATX ZIP to runner
         shell: pwsh
 
         env:
