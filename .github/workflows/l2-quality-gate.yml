@@ -286,10 +286,29 @@ jobs:
                   $category = 'diagnostic-testing'
                   $testPlanName = 'DiagnosticTest'
                   $playbookBaseName = 'L2-Diagnostic-testing'
+                  $protocol = $env:ECU_COMMUNICATION_PROTOCOL
+
+                  switch ($protocol.ToUpperInvariant()) {
+                      'CAN' {
+                          $protocolFolder = 'CAN'
+                      }
+
+                      'LIN' {
+                          $protocolFolder = 'LIN'
+                      }
+
+                      'DOIP' {
+                          $protocolFolder = 'DOIP'
+                      }
+
+                      default {
+                          throw "Unsupported ECU Communication Protocol [$protocol]."
+                      }
+                  }
 
                   $projectRelativePath = (
                       'Packages\L2-Quality-Gate\ProjectGenerator\' +
-                      'Diagnostic-Test\DiagnosticTest.prj'
+                      'Diagnostic-Test\$protocolFolder\DiagnosticTest.prj'
                   )
               }
 
